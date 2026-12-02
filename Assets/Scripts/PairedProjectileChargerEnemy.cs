@@ -82,14 +82,8 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
             ? Vector2.left
             : Vector2.right;
 
-        float orbitStartAngle = pairNumber == 1
-            ? 90f
-            : 270f;
-
         selfCharger.SetCircleTargetOffset(sideOffset);
-        selfCharger.SetOrbitStartAngleDegrees(orbitStartAngle);
         selfCharger.SetOrbitClockwise(true);
-        selfCharger.ForceOrbitPattern();
     }
 
     public void FallBackToSingleAI()
