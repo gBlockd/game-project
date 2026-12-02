@@ -99,7 +99,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
     private bool canDash = true;
     private bool isOrbitPatternRunning;
     private bool useFastOrbitVariant;
-    private bool allowFastOrbitVariant = true;
+    private bool isEnraged = false;
 
     private int completedDashCount;
     private float dashTimer;
@@ -212,9 +212,9 @@ public class ProjectileChargerEnemy : MonoBehaviour
         }
     }
 
-    public void SetFastOrbitAllowed(bool allowed)
+    public void SetEnraged(bool enraged)
     {
-        allowFastOrbitVariant = allowed;
+        isEnraged = enraged;
     }
 
     public void SetCircleTargetOffset(Vector2 offset)
@@ -751,8 +751,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
         isOrbitPatternRunning = true;
         currentVelocity = Vector2.zero;
 
-        useFastOrbitVariant =
-            allowFastOrbitVariant && Random.value < 0.5f;
+        useFastOrbitVariant = isEnraged;
 
         InitializeOrbitCenter();
 
