@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using System.Collections;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
@@ -47,6 +48,12 @@ public class PlayerMovement : MonoBehaviour
     public int maxDashCharges = 3;
     public float dashCooldown = 0.5f;
 
+    [Header("Damage Knockback")]
+    public float damageKnockbackMoveDuration = 0.25f;
+    public float damageKnockbackHorizontalSpeed = 14f;
+    public float damageKnockbackUpSpeed = 9f;
+    public float damageKnockbackDecay = 4f;
+
     private Rigidbody2D rb;
     private Camera mainCamera;
     private PlayerEnergy playerEnergy;
@@ -78,6 +85,10 @@ public class PlayerMovement : MonoBehaviour
     private Vector2 dashDirection;
 
     private float normalGravityScale;
+    private int facingDirection = 1;
+    private bool movementDisabled;
+    private Coroutine dashCoroutine;
+    private Coroutine movementDisableCoroutine;
 
     public float CurrentFlightTime => currentFlightTime;
     public float MaxFlightTime => maxFlightTime;
@@ -87,6 +98,8 @@ public class PlayerMovement : MonoBehaviour
 
     public bool HasFlightAbility => hasFlightAbility;
     public bool HasDashAbility => hasDashAbility;
+    public int FacingDirection => facingDirection;
+    public bool IsMovementDisabled => movementDisabled;
 
     private Vector2 lastGroundedPosition;
     public Vector2 LastGroundedPosition => lastGroundedPosition;
@@ -137,22 +150,68 @@ public class PlayerMovement : MonoBehaviour
 
     public void ResetMomentum()
     {
+        if (dashCoroutine != null)
+        {
+            StopCoroutine(dashCoroutine);
+            dashCoroutine = null;
+        }
+
+        if (movementDisableCoroutine != null)
+        {
+            StopCoroutine(movementDisableCoroutine);
+            movementDisableCoroutine = null;
+        }
+
+        movementDisabled = false;
         currentHorizontalSpeed = 0f;
+        horizontalInput = 0f;
         jumpPressed = false;
+        flyHeld = false;
+        diveHeld = false;
         hasStartedJump = false;
         coyoteTimeCounter = 0f;
         dashPressed = false;
         isDashing = false;
+        canDash = true;
         dashDirection = Vector2.zero;
+        isInFlightMode = false;
+        wasGliding = false;
+
+        if (rb != null)
+        {
+            rb.gravityScale = normalGravityScale;
+            rb.linearVelocity = Vector2.zero;
+        }
+    }
+
+    public void ClearInputState()
+    {
+        horizontalInput = 0f;
+        jumpPressed = false;
+        flyHeld = false;
+        diveHeld = false;
+        dashPressed = false;
     }
 
     public void OnMoveHorizontal(InputAction.CallbackContext context)
     {
         horizontalInput = context.ReadValue<float>();
+
+        if (horizontalInput > 0.01f)
+        {
+            facingDirection = 1;
+        }
+        else if (horizontalInput < -0.01f)
+        {
+            facingDirection = -1;
+        }
     }
 
     public void OnJump(InputAction.CallbackContext context)
     {
+        if (movementDisabled)
+            return;
+
         if (context.performed)
         {
             jumpPressed = true;
@@ -171,23 +230,63 @@ public class PlayerMovement : MonoBehaviour
 
     public void OnFly(InputAction.CallbackContext context)
     {
-        flyHeld = hasFlightAbility && context.ReadValueAsButton();
+        flyHeld = !movementDisabled && hasFlightAbility && context.ReadValueAsButton();
     }
 
     public void OnDive(InputAction.CallbackContext context)
     {
-        diveHeld = context.ReadValueAsButton();
+        diveHeld = !movementDisabled && context.ReadValueAsButton();
     }
 
     public void OnDash(InputAction.CallbackContext context)
     {
-        if (!hasDashAbility)
+        if (!hasDashAbility || movementDisabled)
             return;
 
         if (context.performed)
         {
             dashPressed = true;
         }
+    }
+
+    /// <summary>
+    /// Cancels current movement control and pushes the player opposite their facing direction.
+    /// </summary>
+    public void ApplyDamageKnockback()
+    {
+        if (rb == null)
+            return;
+
+        if (dashCoroutine != null)
+        {
+            StopCoroutine(dashCoroutine);
+            dashCoroutine = null;
+        }
+
+        if (movementDisableCoroutine != null)
+        {
+            StopCoroutine(movementDisableCoroutine);
+            movementDisableCoroutine = null;
+        }
+
+        ClearInputState();
+        currentHorizontalSpeed = 0f;
+        hasStartedJump = false;
+        coyoteTimeCounter = 0f;
+        isDashing = false;
+        canDash = true;
+        dashDirection = Vector2.zero;
+        isInFlightMode = false;
+        wasGliding = false;
+        rb.gravityScale = normalGravityScale;
+        rb.linearVelocity = Vector2.zero;
+
+        Vector2 knockbackVelocity = new Vector2(
+            -facingDirection * damageKnockbackHorizontalSpeed,
+            damageKnockbackUpSpeed
+        );
+
+        movementDisableCoroutine = StartCoroutine(DamageKnockbackRoutine(knockbackVelocity));
     }
 
     private void Update()
@@ -220,17 +319,24 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
+        if (movementDisabled)
+        {
+            jumpPressed = false;
+            dashPressed = false;
+            return;
+        }
+
         if (hasDashAbility && dashPressed && canDash && !isDashing)
         {
             if (currentDashCharges > 0)
             {
                 dashPressed = false;
-                StartCoroutine(PerformDash(true));
+                dashCoroutine = StartCoroutine(PerformDash(true));
             }
             else if (playerEnergy != null && playerEnergy.TryConsumeCharge())
             {
                 dashPressed = false;
-                StartCoroutine(PerformDash(false));
+                dashCoroutine = StartCoroutine(PerformDash(false));
             }
             else
             {
@@ -299,7 +405,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (isDashing)
+        if (movementDisabled || isDashing)
             return;
 
         HandleHorizontalMovement();
@@ -502,15 +608,76 @@ public class PlayerMovement : MonoBehaviour
         Gizmos.DrawWireCube(rightWallBoxCenter, leftWallBoxSize);
     }
 
-    private System.Collections.IEnumerator PerformDash(bool consumeNormalDashCharge)
+    private IEnumerator DamageKnockbackRoutine(Vector2 initialVelocity)
+    {
+        movementDisabled = true;
+        rb.gravityScale = 0f;
+
+        float moveDuration = Mathf.Max(0f, damageKnockbackMoveDuration);
+        float decay = Mathf.Max(0f, damageKnockbackDecay);
+        float elapsed = 0f;
+
+        while (elapsed < moveDuration)
+        {
+            float progress = moveDuration > 0f ? Mathf.Clamp01(elapsed / moveDuration) : 1f;
+            float speedMultiplier = Mathf.Exp(-decay * progress);
+            rb.linearVelocity = initialVelocity * speedMultiplier;
+
+            elapsed += Time.fixedDeltaTime;
+            yield return new WaitForFixedUpdate();
+        }
+
+        rb.linearVelocity = Vector2.zero;
+        rb.gravityScale = normalGravityScale;
+        movementDisabled = false;
+        RefreshHeldHorizontalInput();
+        movementDisableCoroutine = null;
+    }
+
+    private void RefreshHeldHorizontalInput()
+    {
+        if (Keyboard.current == null)
+            return;
+
+        float heldHorizontalInput = 0f;
+
+        if (Keyboard.current.aKey.isPressed)
+        {
+            heldHorizontalInput -= 1f;
+        }
+
+        if (Keyboard.current.dKey.isPressed)
+        {
+            heldHorizontalInput += 1f;
+        }
+
+        horizontalInput = heldHorizontalInput;
+
+        if (horizontalInput > 0.01f)
+        {
+            facingDirection = 1;
+        }
+        else if (horizontalInput < -0.01f)
+        {
+            facingDirection = -1;
+        }
+    }
+
+    private IEnumerator PerformDash(bool consumeNormalDashCharge)
     {
         if (!hasDashAbility || mainCamera == null || !canDash)
+        {
+            dashCoroutine = null;
             yield break;
+        }
 
         if (consumeNormalDashCharge)
         {
             if (currentDashCharges <= 0)
+            {
+                dashCoroutine = null;
                 yield break;
+            }
 
             currentDashCharges--;
         }
@@ -546,5 +713,6 @@ public class PlayerMovement : MonoBehaviour
         yield return new WaitForSeconds(dashCooldown);
 
         canDash = true;
+        dashCoroutine = null;
     }
 }

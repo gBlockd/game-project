@@ -51,18 +51,41 @@ public class ProjectileChargerEnemy : MonoBehaviour
 
     [Header("Dash Attack")]
     public float dashInterval = 2f;
-    public float dashPauseDuration = 0.4f;
-    public float dashSpeed = 12f;
-    public float dashDuration = 0.2f;
-    public int dashesBeforeOrbitPattern = 4;
+
+    [Header("Dash Aiming")]
+    [Min(0f)]
+    public float dashAimDuration = 1.5f;
+    [Range(0f, 1f)]
+    public float dashAimSpeedMultiplier = 0.2f;
+
+    [Header("Dash Recoil")]
+    [Min(0f)]
+    public float recoilDuration = 0.75f;
+    [Min(0f)]
+    public float recoilInitialSpeed = 10f;
+    [Min(0.1f)]
+    public float recoilDecayStrength = 4f;
+
+    [Header("Dash Charge")]
+    [Min(0f)]
+    public float dashChargeDuration = 0.75f;
+    [Min(0f)]
+    public float dashTravelDistance = 20f;
+
+    [Header("Dash Exhaustion")]
+    [Min(0f)]
+    public float exhaustionDuration = 1.5f;
+    [Range(0f, 1f)]
+    public float exhaustionSpeedMultiplier = 0.2f;
+
+    public int minDashesBeforeOrbit = 3;
+    public int maxDashesBeforeOrbit = 5;
+    private int dashesBeforeOrbitPattern;
 
     [Header("Dash Telegraph")]
     public GameObject telegraphLinePrefab;
     public float telegraphLineLength = 12f;
-    public float dashProjectileTelegraphDuration = 1f;
-    public Color chargeTelegraphColor = Color.red;
     public Color projectileTelegraphColor = Color.yellow;
-    public float chargeTelegraphWidth = 0.14f;
     public float projectileTelegraphWidth = 0.06f;
 
     [Header("Post-Dash Reposition")]
@@ -75,8 +98,9 @@ public class ProjectileChargerEnemy : MonoBehaviour
     public float dashDamageCheckRadius = 0.35f;
 
     [Header("Orbit Attack")]
-    public float orbitApproachDuration = 0.35f;
-    public float orbitStartPauseDuration = 1f;
+    public float orbitCenterFollowSpeed = 3f;
+    public float orbitWindupDuration = 2f;
+    public float orbitRadiusConvergenceDuration = 1.5f;
     public float orbitDuration = 3f;
     public float orbitProjectileInterval = 0.5f;
     public float orbitStartAngleDegrees = 90f;
@@ -96,6 +120,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
     private bool canDash = true;
     private bool isOrbitPatternRunning;
     private bool useFastOrbitVariant;
+    private bool allowFastOrbitVariant = true;
 
     private int completedDashCount;
     private float dashTimer;
@@ -105,6 +130,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
     private Vector2 currentTargetOffset;
     private Vector2 dashDirection;
     private Vector2 currentVelocity;
+    private Transform orbitCenter;
 
     private EnemyContactDamage contactDamage;
     private Coroutine activeBehaviorCoroutine;
@@ -117,10 +143,17 @@ public class ProjectileChargerEnemy : MonoBehaviour
         contactDamage = GetComponentInChildren<EnemyContactDamage>();
     }
 
+
     private void OnDestroy()
     {
         ClearActiveTelegraphs();
+
+        if (orbitCenter != null)
+        {
+            Destroy(orbitCenter.gameObject);
+        }
     }
+
 
     private void Update()
     {
@@ -156,6 +189,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
         {
             StopCoroutine(activeBehaviorCoroutine);
             activeBehaviorCoroutine = null;
+            ClearActiveTelegraphs();
         }
 
         isPreparingDash = false;
@@ -164,8 +198,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
         isOrbitPatternRunning = false;
         canDash = true;
 
-        completedDashCount = 0;
-        dashTimer = dashInterval;
+        ResetDashPattern();
 
         currentPattern = AttackPattern.DashPattern;
 
@@ -178,14 +211,31 @@ public class ProjectileChargerEnemy : MonoBehaviour
         }
     }
 
+    private void ResetDashPattern()
+    {
+        completedDashCount = 0;
+
+        dashesBeforeOrbitPattern = Random.Range(
+            minDashesBeforeOrbit,
+            maxDashesBeforeOrbit + 1
+        );
+
+        dashTimer = dashInterval;
+    }
+
     public void ActivateExternally()
     {
         if (!isActive)
         {
             isActive = true;
-            dashTimer = dashInterval;
+            ResetDashPattern();
             PickRandomCircleTarget();
         }
+    }
+
+    public void SetFastOrbitAllowed(bool allowed)
+    {
+        allowFastOrbitVariant = allowed;
     }
 
     public void SetCircleTargetOffset(Vector2 offset)
@@ -212,6 +262,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
         {
             StopCoroutine(activeBehaviorCoroutine);
             activeBehaviorCoroutine = null;
+            ClearActiveTelegraphs();
         }
 
         isPreparingDash = false;
@@ -229,6 +280,32 @@ public class ProjectileChargerEnemy : MonoBehaviour
         currentPattern = AttackPattern.OrbitPattern;
     }
 
+    private void InitializeOrbitCenter()
+    {
+        if (orbitCenter == null)
+        {
+            GameObject centerObject =
+                new GameObject($"{gameObject.name} Orbit Center");
+
+            orbitCenter = centerObject.transform;
+        }
+
+        orbitCenter.position = player.position;
+    }
+
+    private void UpdateOrbitCenter()
+    {
+        if (player == null || orbitCenter == null)
+            return;
+
+        orbitCenter.position = Vector2.MoveTowards(
+            orbitCenter.position,
+            player.position,
+            orbitCenterFollowSpeed * Time.deltaTime
+        );
+    }
+
+
     private void TryActivate()
     {
         float distanceToPlayer = Vector2.Distance(transform.position, player.position);
@@ -236,23 +313,35 @@ public class ProjectileChargerEnemy : MonoBehaviour
         if (distanceToPlayer <= activationRange)
         {
             isActive = true;
-            dashTimer = dashInterval;
+            ResetDashPattern();
             PickRandomCircleTarget();
         }
     }
 
-    private void HandleChaseMovement()
+
+    private void HandleChaseMovement(float speedMultiplier = 1f)
     {
         Vector2 chosenTarget = GetCurrentCircleTarget();
         Vector2 toTarget = chosenTarget - (Vector2)transform.position;
+
         Vector2 desiredVelocity = Vector2.zero;
 
         if (toTarget.magnitude > stoppingDistance)
         {
-            desiredVelocity = toTarget.normalized * moveSpeed;
+            desiredVelocity =
+                toTarget.normalized * moveSpeed * speedMultiplier;
         }
 
-        float rate = desiredVelocity.sqrMagnitude > 0.001f ? acceleration : deceleration;
+        float rate = desiredVelocity.sqrMagnitude > 0.001f
+            ? acceleration
+            : deceleration;
+
+        // Use deceleration when entering a slower movement phase.
+        if (speedMultiplier < 1f &&
+            currentVelocity.magnitude > desiredVelocity.magnitude)
+        {
+            rate = deceleration;
+        }
 
         currentVelocity = Vector2.MoveTowards(
             currentVelocity,
@@ -260,8 +349,28 @@ public class ProjectileChargerEnemy : MonoBehaviour
             rate * Time.deltaTime
         );
 
-        transform.position += (Vector3)(currentVelocity * Time.deltaTime);
+        transform.position +=
+            (Vector3)(currentVelocity * Time.deltaTime);
     }
+
+
+    private float GetRecoilDistance(float normalizedTime)
+    {
+        float t = Mathf.Clamp01(normalizedTime);
+        float k = Mathf.Max(0.1f, recoilDecayStrength);
+
+        float endValue = Mathf.Exp(-k);
+
+        float integratedDecay =
+            ((1f - Mathf.Exp(-k * t)) / k
+            - t * endValue)
+            / (1f - endValue);
+
+        return recoilInitialSpeed
+            * recoilDuration
+            * integratedDecay;
+    }
+
 
     private void HandlePostDashRepositionMovement()
     {
@@ -325,166 +434,269 @@ public class ProjectileChargerEnemy : MonoBehaviour
         ) * circleRadius;
     }
 
+
     private IEnumerator DashSequence()
     {
         canDash = false;
         isPreparingDash = true;
 
-        currentVelocity = Vector2.zero;
-
-        Vector2 lockedPlayerPosition = player.position;
-        Vector2 toLockedPlayerPosition = lockedPlayerPosition - (Vector2)transform.position;
-
-        dashDirection = toLockedPlayerPosition.normalized;
-
-        if (dashDirection.sqrMagnitude < 0.0001f)
-        {
-            dashDirection = Vector2.right;
-        }
-
-        ShowDashTelegraph();
-
-        yield return new WaitForSeconds(dashPauseDuration);
-
-        isPreparingDash = false;
-        isDashing = true;
+        // =========================================
+        // PHASE 1: TRACKING AIM
+        // =========================================
 
         ShowDashProjectileTelegraphs();
-        FireDashProjectiles();
 
         float elapsed = 0f;
 
-        while (elapsed < dashDuration)
+        while (elapsed < dashAimDuration && player != null)
         {
-            Vector2 previousPosition = transform.position;
-            Vector2 movement = dashDirection * dashSpeed * Time.deltaTime;
-            Vector2 nextPosition = previousPosition + movement;
-
-            CheckDashContactDamage(previousPosition, nextPosition);
-
-            transform.position = nextPosition;
+            HandleChaseMovement(dashAimSpeedMultiplier);
 
             elapsed += Time.deltaTime;
             yield return null;
         }
 
-        isDashing = false;
-        currentVelocity = Vector2.zero;
+        ClearActiveTelegraphs();
 
-        completedDashCount++;
-
-        if (completedDashCount >= dashesBeforeOrbitPattern)
+        // Cancel safely if the player no longer exists.
+        if (player == null)
         {
-            currentPattern = AttackPattern.OrbitPattern;
+            isPreparingDash = false;
+            currentVelocity = Vector2.zero;
             dashTimer = dashInterval;
             canDash = true;
             activeBehaviorCoroutine = null;
             yield break;
         }
 
-        PickRandomCircleTarget();
+        // =========================================
+        // PHASE 2: LOCK TARGET AND FIRE
+        // =========================================
 
-        yield return StartCoroutine(PostDashRepositionSequence());
+        Vector2 lockedPlayerPosition = player.position;
+
+        dashDirection =
+            (lockedPlayerPosition -
+            (Vector2)transform.position).normalized;
+
+        if (dashDirection.sqrMagnitude < 0.0001f)
+        {
+            dashDirection = Vector2.right;
+        }
+
+        FireDashProjectiles(lockedPlayerPosition);
+
+        currentVelocity = Vector2.zero;
+
+        // =========================================
+        // PHASE 3: RECOIL
+        // =========================================
+
+        Vector2 recoilStartPosition = transform.position;
+
+        elapsed = 0f;
+
+        while (elapsed < recoilDuration)
+        {
+            elapsed = Mathf.Min(
+                elapsed + Time.deltaTime,
+                recoilDuration
+            );
+
+            float t = elapsed / recoilDuration;
+
+            float recoilDistance = GetRecoilDistance(t);
+
+            transform.position =
+                recoilStartPosition
+                - dashDirection * recoilDistance;
+
+            yield return null;
+        }
+
+        // =========================================
+        // PHASE 4: ACCELERATING DASH
+        // =========================================
+
+        isPreparingDash = false;
+        isDashing = true;
+
+        Vector2 dashStartPosition = transform.position;
+
+        elapsed = 0f;
+
+        while (elapsed < dashChargeDuration)
+        {
+            elapsed = Mathf.Min(
+                elapsed + Time.deltaTime,
+                dashChargeDuration
+            );
+
+            float t = elapsed / dashChargeDuration;
+
+            // Quadratic displacement gives constant
+            // forward acceleration from rest.
+            float distance = dashTravelDistance * t * t;
+
+            Vector2 previousPosition = transform.position;
+
+            Vector2 nextPosition =
+                dashStartPosition + dashDirection * distance;
+
+            CheckDashContactDamage(
+                previousPosition,
+                nextPosition
+            );
+
+            transform.position = nextPosition;
+
+            yield return null;
+        }
+
+        isDashing = false;
+        currentVelocity = Vector2.zero;
+
+        // =========================================
+        // PHASE 5: REPOSITION
+        // =========================================
+
+        isPostDashRepositioning = true;
+
+        if (player != null)
+        {
+            PickRandomCircleTarget();
+        }
+
+        elapsed = 0f;
+
+        while (elapsed < postDashRepositionDuration
+            && player != null)
+        {
+            HandlePostDashRepositionMovement();
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        currentVelocity = Vector2.zero;
+
+        // =========================================
+        // PHASE 6: EXHAUSTION
+        // =========================================
+
+        elapsed = 0f;
+
+        while (elapsed < exhaustionDuration
+            && player != null)
+        {
+            HandleChaseMovement(exhaustionSpeedMultiplier);
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        isPostDashRepositioning = false;
+
+        // =========================================
+        // PHASE 7: ADVANCE ATTACK LOOP
+        // =========================================
+
+        completedDashCount++;
+
+        if (completedDashCount >= dashesBeforeOrbitPattern)
+        {
+            currentPattern = AttackPattern.OrbitPattern;
+        }
 
         dashTimer = dashInterval;
         canDash = true;
         activeBehaviorCoroutine = null;
     }
 
-    private void ShowDashTelegraph()
-    {
-        if (telegraphLinePrefab == null || projectileSpawnPoint == null)
-            return;
-
-        Vector2 startPosition = projectileSpawnPoint.position;
-        float telegraphDuration = dashPauseDuration + dashDuration;
-
-        SpawnTelegraphLine(
-            startPosition,
-            dashDirection,
-            telegraphDuration,
-            chargeTelegraphColor,
-            chargeTelegraphWidth
-        );
-    }
 
     private void ShowDashProjectileTelegraphs()
     {
-        if (telegraphLinePrefab == null || projectileSpawnPoint == null)
+        if (telegraphLinePrefab == null ||
+            projectileSpawnPoint == null ||
+            player == null)
             return;
 
-        Vector2 startPosition = projectileSpawnPoint.position;
-        Vector2 upperDirection = RotateVector(dashDirection, projectileSpreadAngle);
-        Vector2 lowerDirection = RotateVector(dashDirection, -projectileSpreadAngle);
-
-        SpawnTelegraphLine(
-            startPosition,
-            upperDirection,
-            dashProjectileTelegraphDuration,
+        SpawnTrackingTelegraphLine(
+            projectileSpawnPoint,
+            player,
+            dashAimDuration,
+            projectileSpreadAngle,
             projectileTelegraphColor,
             projectileTelegraphWidth
         );
 
-        SpawnTelegraphLine(
-            startPosition,
-            lowerDirection,
-            dashProjectileTelegraphDuration,
+        SpawnTrackingTelegraphLine(
+            projectileSpawnPoint,
+            player,
+            dashAimDuration,
+            -projectileSpreadAngle,
             projectileTelegraphColor,
             projectileTelegraphWidth
         );
     }
 
-    private void ShowOrbitTelegraphs()
-    {
-        if (telegraphLinePrefab == null || player == null)
-            return;
 
-        float telegraphDuration = orbitApproachDuration + orbitStartPauseDuration;
+
+    private void ShowOrbitTelegraphs(float duration)
+    {
+        if (telegraphLinePrefab == null || orbitCenter == null)
+            return;
 
         if (useFastOrbitVariant)
         {
-            SpawnTrackingTelegraphLine(transform, player, telegraphDuration, projectileSpreadAngle);
-            SpawnTrackingTelegraphLine(transform, player, telegraphDuration, -projectileSpreadAngle);
+            SpawnTrackingTelegraphLine(
+                transform,
+                orbitCenter,
+                duration,
+                projectileSpreadAngle
+            );
+
+            SpawnTrackingTelegraphLine(
+                transform,
+                orbitCenter,
+                duration,
+                -projectileSpreadAngle
+            );
         }
         else
         {
-            SpawnTrackingTelegraphLine(transform, player, telegraphDuration, 0f);
-        }
-    }
-
-    private void SpawnTelegraphLine(Vector2 startPosition, Vector2 direction, float duration, Color color, float width)
-    {
-        GameObject telegraphObject = Instantiate(
-            telegraphLinePrefab,
-            startPosition,
-            Quaternion.identity
-        );
-
-        AttackTelegraphLine telegraphLine = telegraphObject.GetComponent<AttackTelegraphLine>();
-        if (telegraphLine != null)
-        {
-            telegraphLine.Initialize(
-                startPosition,
-                direction,
-                telegraphLineLength,
+            SpawnTrackingTelegraphLine(
+                transform,
+                orbitCenter,
                 duration,
-                color,
-                width
+                0f
             );
-
-            RegisterTelegraph(telegraphLine);
         }
     }
 
-    private void SpawnTrackingTelegraphLine(Transform origin, Transform target, float duration, float angleOffsetDegrees)
+
+    private void SpawnTrackingTelegraphLine(
+        Transform origin,
+        Transform target,
+        float duration,
+        float angleOffsetDegrees,
+        Color? color = null,
+        float width = 0.08f)
     {
+        if (telegraphLinePrefab == null ||
+            origin == null ||
+            target == null)
+            return;
+
         GameObject telegraphObject = Instantiate(
             telegraphLinePrefab,
             origin.position,
             Quaternion.identity
         );
 
-        AttackTelegraphLine telegraphLine = telegraphObject.GetComponent<AttackTelegraphLine>();
+        AttackTelegraphLine telegraphLine =
+            telegraphObject.GetComponent<AttackTelegraphLine>();
+
         if (telegraphLine != null)
         {
             telegraphLine.InitializeTracking(
@@ -492,12 +704,19 @@ public class ProjectileChargerEnemy : MonoBehaviour
                 target,
                 telegraphLineLength,
                 duration,
-                angleOffsetDegrees
+                angleOffsetDegrees,
+                color ?? Color.white,
+                width
             );
 
             RegisterTelegraph(telegraphLine);
         }
+        else
+        {
+            Destroy(telegraphObject);
+        }
     }
+
 
     private void RegisterTelegraph(AttackTelegraphLine telegraphLine)
     {
@@ -516,24 +735,6 @@ public class ProjectileChargerEnemy : MonoBehaviour
         }
 
         activeTelegraphs.Clear();
-    }
-
-    private IEnumerator PostDashRepositionSequence()
-    {
-        isPostDashRepositioning = true;
-
-        float elapsed = 0f;
-
-        while (elapsed < postDashRepositionDuration)
-        {
-            HandlePostDashRepositionMovement();
-
-            elapsed += Time.deltaTime;
-            yield return null;
-        }
-
-        currentVelocity = Vector2.zero;
-        isPostDashRepositioning = false;
     }
 
     private void CheckDashContactDamage(Vector2 previousPosition, Vector2 nextPosition)
@@ -564,87 +765,141 @@ public class ProjectileChargerEnemy : MonoBehaviour
         }
     }
 
+
+
     private IEnumerator OrbitPatternSequence()
     {
         isOrbitPatternRunning = true;
-
         currentVelocity = Vector2.zero;
 
-        Vector2 orbitStartOffset = GetOrbitOffset(orbitStartAngleDegrees);
-        Vector2 startPosition = transform.position;
+        useFastOrbitVariant =
+            allowFastOrbitVariant && Random.value < 0.5f;
 
-        ShowOrbitTelegraphs();
+        InitializeOrbitCenter();
 
-        float approachElapsed = 0f;
+        // =========================================
+        // INITIALIZE ORBIT GEOMETRY
+        // =========================================
 
-        while (approachElapsed < orbitApproachDuration)
-        {
-            if (player == null)
-                break;
+        Vector2 initialOffset =
+            (Vector2)transform.position -
+            (Vector2)orbitCenter.position;
 
-            Vector2 targetPosition = (Vector2)player.position + orbitStartOffset;
-            float t = Mathf.Clamp01(approachElapsed / orbitApproachDuration);
+        float initialRadius = initialOffset.magnitude;
 
-            transform.position = Vector2.Lerp(startPosition, targetPosition, t);
+        float initialAngle = initialRadius > 0.0001f
+            ? Mathf.Atan2(initialOffset.y, initialOffset.x)
+                * Mathf.Rad2Deg
+            : orbitStartAngleDegrees;
 
-            approachElapsed += Time.deltaTime;
-            yield return null;
-        }
+        float windupDuration =
+            Mathf.Max(0.01f, orbitWindupDuration);
 
-        if (player != null)
-        {
-            transform.position = (Vector2)player.position + orbitStartOffset;
-        }
+        float convergenceDuration = Mathf.Clamp(
+            orbitRadiusConvergenceDuration,
+            0.01f,
+            windupDuration
+        );
 
-        float pauseElapsed = 0f;
+        float firingDuration =
+            Mathf.Max(0.01f, orbitDuration);
 
-        while (pauseElapsed < orbitStartPauseDuration)
-        {
-            if (player != null)
-            {
-                transform.position = (Vector2)player.position + orbitStartOffset;
-            }
+        float totalDuration =
+            windupDuration + firingDuration;
 
-            pauseElapsed += Time.deltaTime;
-            yield return null;
-        }
+        float angularSpeed = 360f / firingDuration;
 
-        float orbitElapsed = 0f;
+        float directionMultiplier =
+            orbitClockwise ? -1f : 1f;
+
+        ShowOrbitTelegraphs(windupDuration);
+
+        float elapsed = 0f;
         float projectileTimer = 0f;
 
-        while (orbitElapsed < orbitDuration)
+        bool hasStartedFiring = false;
+
+        // =========================================
+        // CONTINUOUS ORBIT MOVEMENT
+        // =========================================
+
+        while (elapsed < totalDuration && player != null)
         {
-            if (player == null)
-                break;
+            float previousElapsed = elapsed;
 
-            float t = orbitElapsed / orbitDuration;
-            float directionMultiplier = orbitClockwise ? -1f : 1f;
-            float angle = orbitStartAngleDegrees + directionMultiplier * 360f * t;
+            elapsed = Mathf.Min(
+                elapsed + Time.deltaTime,
+                totalDuration
+            );
 
-            Vector2 orbitOffset = GetOrbitOffset(angle);
-            transform.position = (Vector2)player.position + orbitOffset;
+            UpdateOrbitCenter();
 
-            projectileTimer += Time.deltaTime;
+            // Continuously advance the orbit angle.
+            float angle = initialAngle
+                + directionMultiplier
+                * angularSpeed
+                * elapsed;
 
-            if (projectileTimer >= orbitProjectileInterval)
+            // Smoothly converge toward the target radius.
+            float radiusProgress = Mathf.Clamp01(
+                elapsed / convergenceDuration
+            );
+
+            float radius = Mathf.SmoothStep(
+                initialRadius,
+                circleRadius,
+                radiusProgress
+            );
+
+            float radians = angle * Mathf.Deg2Rad;
+
+            Vector2 orbitOffset = new Vector2(
+                Mathf.Cos(radians),
+                Mathf.Sin(radians)
+            ) * radius;
+
+            transform.position =
+                (Vector2)orbitCenter.position + orbitOffset;
+
+            // =====================================
+            // PROJECTILE FIRING PHASE
+            // =====================================
+
+            if (elapsed >= windupDuration)
             {
-                projectileTimer = 0f;
-                FireOrbitProjectilePattern();
+                if (!hasStartedFiring)
+                {
+                    hasStartedFiring = true;
+                    ClearActiveTelegraphs();
+                }
+
+                // Only count time spent in the firing phase.
+                float firingDelta =
+                    Mathf.Max(0f, elapsed - windupDuration)
+                    - Mathf.Max(
+                        0f,
+                        previousElapsed - windupDuration
+                    );
+
+                projectileTimer += firingDelta;
+
+                if (projectileTimer >= orbitProjectileInterval)
+                {
+                    projectileTimer = 0f;
+                    FireOrbitProjectilePattern();
+                }
             }
 
-            orbitElapsed += Time.deltaTime;
             yield return null;
         }
 
-        if (player != null)
-        {
-            transform.position = (Vector2)player.position + orbitStartOffset;
-        }
+        // =========================================
+        // RETURN TO DASH PATTERN
+        // =========================================
 
-        completedDashCount = 0;
-        dashTimer = dashInterval;
+        ClearActiveTelegraphs();
 
-        useFastOrbitVariant = !useFastOrbitVariant;
+        ResetDashPattern();
 
         PickRandomCircleTarget();
 
@@ -654,55 +909,84 @@ public class ProjectileChargerEnemy : MonoBehaviour
         activeBehaviorCoroutine = null;
     }
 
-    private void FireDashProjectiles()
+
+
+
+    private void FireDashProjectiles(Vector2 lockedTargetPosition)
     {
-        if (shiftingProjectilePrefab == null || projectileSpawnPoint == null)
+        if (projectilePrefab == null ||
+            projectileSpawnPoint == null)
             return;
 
-        Vector2 upperDirection = RotateVector(dashDirection, projectileSpreadAngle);
-        Vector2 lowerDirection = RotateVector(dashDirection, -projectileSpreadAngle);
+        Vector2 direction =
+            (lockedTargetPosition -
+            (Vector2)projectileSpawnPoint.position).normalized;
 
-        SpawnProjectile(shiftingProjectilePrefab, upperDirection);
-        SpawnProjectile(shiftingProjectilePrefab, lowerDirection);
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            direction = Vector2.down;
+        }
+
+        Vector2 upperDirection =
+            RotateVector(direction, projectileSpreadAngle);
+
+        Vector2 lowerDirection =
+            RotateVector(direction, -projectileSpreadAngle);
+
+        SpawnProjectile(projectilePrefab, upperDirection);
+        SpawnProjectile(projectilePrefab, lowerDirection);
     }
+
 
     private void FireOrbitProjectilePattern()
     {
         if (useFastOrbitVariant)
         {
-            FireFastOrbitProjectilesAtPlayer();
+            FireFastOrbitProjectilesAtCenter();
         }
         else
         {
-            FireProjectileAtPlayer();
+            FireProjectileAtCenter();
         }
     }
 
-    private void FireFastOrbitProjectilesAtPlayer()
+    private void FireFastOrbitProjectilesAtCenter()
     {
-        if (dashProjectilePrefab == null || projectileSpawnPoint == null || player == null)
+        if (dashProjectilePrefab == null ||
+            projectileSpawnPoint == null ||
+            orbitCenter == null)
             return;
 
-        Vector2 direction = ((Vector2)player.position - (Vector2)projectileSpawnPoint.position).normalized;
+        Vector2 direction =
+            ((Vector2)orbitCenter.position -
+             (Vector2)projectileSpawnPoint.position).normalized;
 
         if (direction.sqrMagnitude < 0.0001f)
         {
             direction = Vector2.right;
         }
 
-        Vector2 upperDirection = RotateVector(direction, projectileSpreadAngle);
-        Vector2 lowerDirection = RotateVector(direction, -projectileSpreadAngle);
+        Vector2 upperDirection =
+            RotateVector(direction, projectileSpreadAngle);
+
+        Vector2 lowerDirection =
+            RotateVector(direction, -projectileSpreadAngle);
 
         SpawnProjectile(dashProjectilePrefab, upperDirection);
         SpawnProjectile(dashProjectilePrefab, lowerDirection);
     }
 
-    private void FireProjectileAtPlayer()
+
+    private void FireProjectileAtCenter()
     {
-        if (projectilePrefab == null || projectileSpawnPoint == null || player == null)
+        if (projectilePrefab == null ||
+            projectileSpawnPoint == null ||
+            orbitCenter == null)
             return;
 
-        Vector2 direction = ((Vector2)player.position - (Vector2)projectileSpawnPoint.position).normalized;
+        Vector2 direction =
+            ((Vector2)orbitCenter.position -
+             (Vector2)projectileSpawnPoint.position).normalized;
 
         if (direction.sqrMagnitude < 0.0001f)
         {
@@ -711,6 +995,7 @@ public class ProjectileChargerEnemy : MonoBehaviour
 
         SpawnProjectile(projectilePrefab, direction);
     }
+
 
     private Vector2 RotateVector(Vector2 direction, float degrees)
     {
@@ -752,7 +1037,12 @@ public class ProjectileChargerEnemy : MonoBehaviour
         if (player == null)
             return;
 
-        Vector2 circleCenter = player.position;
+        Vector2 circleCenter =
+            Application.isPlaying &&
+            isOrbitPatternRunning &&
+            orbitCenter != null
+                ? (Vector2)orbitCenter.position
+                : (Vector2)player.position;
         Vector2 currentTarget = Application.isPlaying
             ? GetCurrentCircleTarget()
             : circleCenter + Vector2.right * circleRadius;
