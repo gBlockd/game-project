@@ -80,6 +80,7 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
         if (selfCharger == null)
             return;
 
+        selfCharger.SetFastOrbitAllowed(pairedCharger == null);
         selfCharger.ActivateExternally();
         selfCharger.ResetAttackLoop();
 
@@ -107,6 +108,7 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
 
         if (selfCharger != null)
         {
+            selfCharger.SetFastOrbitAllowed(true);
             selfCharger.ActivateExternally();
 
             // Standard single-charger orbit behavior starts above the player.
