@@ -170,6 +170,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a57232d80d2ea9e438e1adf62773a368, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyMark
+  markColor: {r: 0, g: 1, b: 0, a: 1}
 --- !u!61 &7621806875399351717
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -250,23 +251,29 @@ MonoBehaviour:
   deceleration: 40
   stoppingDistance: 0.05
   dashInterval: 2
-  dashPauseDuration: 0.5
-  dashSpeed: 100
-  dashDuration: 0.2
-  dashesBeforeOrbitPattern: 4
+  dashAimDuration: 1.5
+  dashAimSpeedMultiplier: 0.2
+  recoilDuration: 0.75
+  recoilInitialSpeed: 10
+  recoilDecayStrength: 4
+  dashChargeDuration: 0.75
+  dashTravelDistance: 20
+  exhaustionDuration: 1.5
+  exhaustionSpeedMultiplier: 0.2
+  minDashesBeforeOrbit: 2
+  maxDashesBeforeOrbit: 3
   telegraphLinePrefab: {fileID: 7121045054049187840, guid: 3d117913f125be2488c5c59fd4e70eaa, type: 3}
   telegraphLineLength: 30
-  chargeTelegraphColor: {r: 1, g: 0, b: 0, a: 1}
   projectileTelegraphColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-  chargeTelegraphWidth: 0.5
   projectileTelegraphWidth: 0.1
   postDashRepositionDuration: 1
   postDashMoveSpeed: 30
   postDashAcceleration: 100
   postDashDeceleration: 100
   dashDamageCheckRadius: 0.5
-  orbitApproachDuration: 0.35
-  orbitStartPauseDuration: 1
+  orbitCenterFollowSpeed: 3
+  orbitWindupDuration: 2
+  orbitRadiusConvergenceDuration: 1.5
   orbitDuration: 3
   orbitProjectileInterval: 0.2
   orbitStartAngleDegrees: 90
