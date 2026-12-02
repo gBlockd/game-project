@@ -57,8 +57,8 @@ public class ProjectileChargerEnemy : MonoBehaviour
     [Range(0f, 1f)]
     public float exhaustionSpeedMultiplier = 0.2f;
 
-    public int minDashesBeforeOrbit = 3;
-    public int maxDashesBeforeOrbit = 5;
+    public int minDashesBeforeOrbit = 2;
+    public int maxDashesBeforeOrbit = 3;
     private int dashesBeforeOrbitPattern;
 
     [Header("Dash Telegraph")]
