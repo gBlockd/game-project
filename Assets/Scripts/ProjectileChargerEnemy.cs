@@ -4,27 +4,6 @@ using UnityEngine;
 
 /// <summary>
 /// Flying enemy with two attack patterns.
-///
-/// Pattern 1:
-/// - Chooses a random target point on a circle centered on the player.
-/// - Moves toward that point using acceleration/deceleration.
-/// - Dashes on a fixed timer, regardless of distance from the target point.
-/// - Before dashing, pauses and locks onto the player's current position.
-/// - Telegraphs the dash direction before and during the dash.
-/// - Telegraphs and fires two shifting projectiles as the dash begins.
-/// - After dashing, quickly repositions toward its current target point for a short period.
-/// - After four dashes, switches to Pattern 2.
-///
-/// Pattern 2:
-/// - Rapidly moves to a configurable start point on the circle.
-/// - Telegraphs the upcoming orbit projectile pattern while moving into position and pausing.
-/// - Orbit telegraphs stay attached to the enemy and track the player in real time.
-/// - Locks to that point for a pause.
-/// - Rotates once around the full circle over time, carrying the enemy with it.
-/// - Fires projectiles every set interval during the rotation.
-/// - Alternates between a regular single-projectile variant and a fast double-projectile variant.
-/// - After the full circle, returns to Pattern 1.
-///
 /// This enemy does not receive knockback.
 /// Contact damage should only be active while dashing.
 /// </summary>
