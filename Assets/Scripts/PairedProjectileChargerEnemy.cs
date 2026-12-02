@@ -6,12 +6,6 @@ using UnityEngine;
 /// If either member activates, the other activates as well.
 /// If one member is destroyed, the remaining member falls back to the normal
 /// single ProjectileChargerEnemy behavior.
-/// 
-/// Pair behavior:
-/// - Pair member 1 begins orbit attacks above the player.
-/// - Pair member 2 begins orbit attacks below the player.
-/// - Both rotate clockwise around the player.
-/// - If one dies, the other resets to standard single-charger behavior.
 /// </summary>
 public class PairedProjectileChargerEnemy : MonoBehaviour
 {
