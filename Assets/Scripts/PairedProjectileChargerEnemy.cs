@@ -74,7 +74,7 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
         if (selfCharger == null)
             return;
 
-        selfCharger.SetFastOrbitAllowed(pairedCharger == null);
+        selfCharger.SetEnraged(false);
         selfCharger.ActivateExternally();
         selfCharger.ResetAttackLoop();
 
@@ -86,6 +86,7 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
         selfCharger.SetOrbitClockwise(true);
     }
 
+    
     public void FallBackToSingleAI()
     {
         if (hasFallenBackToSingle)
@@ -96,16 +97,13 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
 
         if (selfCharger != null)
         {
-            selfCharger.SetFastOrbitAllowed(true);
+            selfCharger.SetEnraged(true);
             selfCharger.ActivateExternally();
-
-            // Standard single-charger orbit behavior starts above the player.
-            selfCharger.SetOrbitStartAngleDegrees(90f);
             selfCharger.SetOrbitClockwise(true);
-
             selfCharger.ResetAttackLoop();
         }
     }
+
 
     private void OnDestroy()
     {
