@@ -80,6 +80,12 @@ public class Projectile : MonoBehaviour
         EnemyHealth enemyHealth = other.GetComponent<EnemyHealth>();
         if (enemyHealth != null)
         {
+            if (!enemyHealth.CanTakeDamage)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            
             enemyHealth.TakeDamage(damage);
 
             if (ownerEnergy != null)
