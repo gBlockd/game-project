@@ -27,6 +27,13 @@ public class EnemyHealth : MonoBehaviour
 
     public int CurrentHealth => currentHealth;
     public int MaxHealth => maxHealth;
+    public bool IsInvulnerable { get; private set; }
+    public bool IsDead { get; private set; }
+    
+    public bool CanTakeDamage =>
+        !IsInvulnerable && !IsDead;
+    
+    public event System.Action<EnemyHealth> Died;
 
     private EnemyDamageFlash damageFlash;
 
@@ -38,22 +45,27 @@ public class EnemyHealth : MonoBehaviour
 
     private void Start()
     {
-        if (GameStateManager.Instance != null && GameStateManager.Instance.IsEnemyKilled(enemyId))
+        if (GameStateManager.Instance != null &&
+            GameStateManager.Instance.IsEnemyKilled(enemyId))
         {
+            IsDead = true;
             Destroy(gameObject);
         }
     }
 
     public void TakeDamage(int amount)
     {
+        if (!CanTakeDamage || amount <= 0)
+            return;
+    
         currentHealth -= amount;
         currentHealth = Mathf.Max(currentHealth, 0);
-
+    
         if (damageFlash != null)
         {
             damageFlash.Flash();
         }
-
+    
         if (currentHealth <= 0)
         {
             Die();
@@ -66,15 +78,30 @@ public class EnemyHealth : MonoBehaviour
         currentHealth = Mathf.Min(currentHealth, maxHealth);
     }
 
+    public void SetInvulnerable(bool invulnerable)
+    {
+        IsInvulnerable = invulnerable;
+    }
+
     private void Die()
     {
+        if (IsDead)
+            return;
+    
+        IsDead = true;
+    
         if (GameStateManager.Instance != null)
         {
-            GameStateManager.Instance.RegisterKilledEnemy(enemyId);
+            GameStateManager.Instance.RegisterKilledEnemy(
+                enemyId
+            );
         }
-
+    
+        // Notify interested systems of actual death.
+        Died?.Invoke(this);
+    
         OpenLinkedEncounterDoors();
-
+    
         Destroy(gameObject);
     }
 
