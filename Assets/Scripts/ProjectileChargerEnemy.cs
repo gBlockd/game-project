@@ -15,6 +15,12 @@ public class ProjectileChargerEnemy : MonoBehaviour
         OrbitPattern
     }
 
+    public enum PairedAttack
+    {
+        Charge,
+        Orbit
+    }
+
     [Header("Activation")]
     public float activationRange = 10f;
 
@@ -92,6 +98,9 @@ public class ProjectileChargerEnemy : MonoBehaviour
     public Transform projectileSpawnPoint;
     public float projectileSpreadAngle = 20f;
 
+    [Header("Enrage Transition")]
+    public float enragePauseDuration = 2f;
+
     private bool isActive;
     private bool isPreparingDash;
     private bool isDashing;
@@ -100,6 +109,8 @@ public class ProjectileChargerEnemy : MonoBehaviour
     private bool isOrbitPatternRunning;
     private bool useFastOrbitVariant;
     private bool isEnraged = false;
+    private bool externallyControlled;
+    private bool commandBusy;
 
     private int completedDashCount;
     private float dashTimer;
@@ -113,9 +124,12 @@ public class ProjectileChargerEnemy : MonoBehaviour
 
     private EnemyContactDamage contactDamage;
     private Coroutine activeBehaviorCoroutine;
+    private Coroutine commandCoroutine;
+    private System.Func<float> pairedTargetAngle;
     private readonly List<AttackTelegraphLine> activeTelegraphs = new List<AttackTelegraphLine>();
 
     public bool CanDealContactDamage => isDashing;
+    public bool IsCommandBusy => commandBusy;
 
     private void Awake()
     {
@@ -139,6 +153,16 @@ public class ProjectileChargerEnemy : MonoBehaviour
         if (player == null)
             return;
 
+        if (externallyControlled)
+        {
+            if (isActive && !commandBusy)
+            {
+                HandleChaseMovement();
+            }
+
+            return;
+        }
+
         if (!isActive)
         {
             TryActivate();
@@ -149,19 +173,25 @@ public class ProjectileChargerEnemy : MonoBehaviour
         {
             if (!isOrbitPatternRunning)
             {
-                activeBehaviorCoroutine = StartCoroutine(OrbitPatternSequence());
+                activeBehaviorCoroutine =
+                    StartCoroutine(OrbitPatternSequence());
             }
 
             return;
         }
 
-        if (isPreparingDash || isDashing || isPostDashRepositioning)
+        if (isPreparingDash ||
+            isDashing ||
+            isPostDashRepositioning)
+        {
             return;
+        }
 
         HandleChaseMovement();
         UpdateDashTimer();
     }
 
+    
     public void ResetAttackLoop()
     {
         if (activeBehaviorCoroutine != null)
@@ -284,6 +314,57 @@ public class ProjectileChargerEnemy : MonoBehaviour
         );
     }
 
+    public void BeginPairedAttack(PairedAttack attack)
+    {
+        if (!externallyControlled ||
+            !isActive ||
+            commandBusy ||
+            player == null)
+        {
+            return;
+        }
+    
+        commandBusy = true;
+    
+        commandCoroutine =
+            StartCoroutine(ExecutePairedAttack(attack));
+    }
+    
+    private IEnumerator ExecutePairedAttack(
+        PairedAttack attack
+    )
+    {
+        if (attack == PairedAttack.Charge)
+        {
+            // Preserve the original pursuit interval
+            // before starting a charge.
+            float elapsed = 0f;
+    
+            while (elapsed < dashInterval &&
+                   player != null)
+            {
+                HandleChaseMovement();
+    
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+    
+            if (player != null)
+            {
+                yield return DashSequence();
+            }
+        }
+        else
+        {
+            if (player != null)
+            {
+                yield return OrbitPatternSequence();
+            }
+        }
+    
+        commandBusy = false;
+        commandCoroutine = null;
+    }
 
     private void TryActivate()
     {
@@ -295,6 +376,53 @@ public class ProjectileChargerEnemy : MonoBehaviour
             ResetDashPattern();
             PickRandomCircleTarget();
         }
+    }
+
+    public void ConfigurePairedControl(
+        System.Func<float> targetAngle
+    )
+    {
+        CancelCurrentAction();
+
+        externallyControlled = true;
+        pairedTargetAngle = targetAngle;
+
+        isActive = false;
+        isEnraged = false;
+    }
+
+    public void CancelCurrentAction()
+    {
+        if (activeBehaviorCoroutine != null)
+        {
+            StopCoroutine(activeBehaviorCoroutine);
+            activeBehaviorCoroutine = null;
+        }
+
+        if (commandCoroutine != null)
+        {
+            StopCoroutine(commandCoroutine);
+            commandCoroutine = null;
+        }
+
+        ClearActiveTelegraphs();
+
+        isPreparingDash = false;
+        isDashing = false;
+        isPostDashRepositioning = false;
+        isOrbitPatternRunning = false;
+
+        commandBusy = false;
+        canDash = true;
+
+        currentVelocity = Vector2.zero;
+        dashDirection = Vector2.zero;
+    }
+
+    public void StopForDefeat()
+    {
+        CancelCurrentAction();
+        isActive = false;
     }
 
 
@@ -390,12 +518,24 @@ public class ProjectileChargerEnemy : MonoBehaviour
 
     private Vector2 GetCurrentCircleTarget()
     {
-        return (Vector2)player.position + currentTargetOffset;
+        if (externallyControlled &&
+            pairedTargetAngle != null)
+        {
+            return (Vector2)player.position
+                + GetOrbitOffset(pairedTargetAngle());
+        }
+
+        return (Vector2)player.position
+            + currentTargetOffset;
     }
 
     private void PickRandomCircleTarget()
     {
-        float randomAngle = Random.Range(0f, Mathf.PI * 2f);
+        if (externallyControlled)
+            return;
+
+        float randomAngle =
+            Random.Range(0f, Mathf.PI * 2f);
 
         currentTargetOffset = new Vector2(
             Mathf.Cos(randomAngle),
@@ -580,18 +720,73 @@ public class ProjectileChargerEnemy : MonoBehaviour
         // PHASE 7: ADVANCE ATTACK LOOP
         // =========================================
 
-        completedDashCount++;
-
-        if (completedDashCount >= dashesBeforeOrbitPattern)
+        if (!externallyControlled)
         {
-            currentPattern = AttackPattern.OrbitPattern;
+            completedDashCount++;
+        
+            if (completedDashCount >= dashesBeforeOrbitPattern)
+            {
+                currentPattern = AttackPattern.OrbitPattern;
+            }
         }
-
+        
         dashTimer = dashInterval;
         canDash = true;
         activeBehaviorCoroutine = null;
     }
 
+    public void BeginEnrage()
+    {
+        EnemyHealth health = GetComponent<EnemyHealth>();
+    
+        if (isEnraged ||
+            health == null ||
+            health.IsDead)
+        {
+            return;
+        }
+    
+        CancelCurrentAction();
+    
+        externallyControlled = true;
+        isActive = true;
+        isEnraged = true;
+    
+        commandBusy = true;
+    
+        // Apply immediately, before the coroutine waits.
+        health.SetInvulnerable(true);
+    
+        commandCoroutine =
+            StartCoroutine(EnrageSequence(health));
+    }
+    
+    private IEnumerator EnrageSequence(EnemyHealth health)
+    {
+        // Phase 1: Stationary transformation.
+        currentVelocity = Vector2.zero;
+    
+        yield return new WaitForSeconds(
+            enragePauseDuration
+        );
+    
+        // Phase 2: Restore full health.
+        health.Heal(health.MaxHealth);
+    
+        // Invincibility ends before the orbit windup.
+        health.SetInvulnerable(false);
+    
+        // Phase 3: Permanent enhanced orbit.
+        if (player != null)
+        {
+            yield return OrbitPatternSequence(
+                continuous: true
+            );
+        }
+    
+        commandBusy = false;
+        commandCoroutine = null;
+    }
 
     private void ShowDashProjectileTelegraphs()
     {
@@ -618,8 +813,6 @@ public class ProjectileChargerEnemy : MonoBehaviour
             projectileTelegraphWidth
         );
     }
-
-
 
     private void ShowOrbitTelegraphs(float duration)
     {
@@ -746,103 +939,127 @@ public class ProjectileChargerEnemy : MonoBehaviour
 
 
 
-    private IEnumerator OrbitPatternSequence()
+    private IEnumerator OrbitPatternSequence(
+        bool continuous = false
+    )
     {
         isOrbitPatternRunning = true;
         currentVelocity = Vector2.zero;
-
+    
         useFastOrbitVariant = isEnraged;
-
+    
         InitializeOrbitCenter();
-
-        // =========================================
-        // INITIALIZE ORBIT GEOMETRY
-        // =========================================
-
+    
         Vector2 initialOffset =
             (Vector2)transform.position -
             (Vector2)orbitCenter.position;
-
+    
         float initialRadius = initialOffset.magnitude;
-
+    
         float initialAngle = initialRadius > 0.0001f
-            ? Mathf.Atan2(initialOffset.y, initialOffset.x)
-                * Mathf.Rad2Deg
+            ? Mathf.Atan2(
+                initialOffset.y,
+                initialOffset.x
+              ) * Mathf.Rad2Deg
             : orbitStartAngleDegrees;
-
+    
         float windupDuration =
             Mathf.Max(0.01f, orbitWindupDuration);
-
+    
         float convergenceDuration = Mathf.Clamp(
             orbitRadiusConvergenceDuration,
             0.01f,
             windupDuration
         );
-
+    
         float firingDuration =
             Mathf.Max(0.01f, orbitDuration);
-
+    
         float totalDuration =
             windupDuration + firingDuration;
-
+    
         float angularSpeed = 360f / firingDuration;
-
+    
         float directionMultiplier =
             orbitClockwise ? -1f : 1f;
-
+    
+        bool usePairedAngle =
+            externallyControlled &&
+            !isEnraged &&
+            pairedTargetAngle != null;
+    
+        float initialAngleCorrection = usePairedAngle
+            ? Mathf.DeltaAngle(
+                pairedTargetAngle(),
+                initialAngle
+              )
+            : 0f;
+    
         ShowOrbitTelegraphs(windupDuration);
-
+    
         float elapsed = 0f;
         float projectileTimer = 0f;
-
+    
         bool hasStartedFiring = false;
-
-        // =========================================
-        // CONTINUOUS ORBIT MOVEMENT
-        // =========================================
-
-        while (elapsed < totalDuration && player != null)
+    
+        while ((continuous || elapsed < totalDuration)
+               && player != null)
         {
             float previousElapsed = elapsed;
-
-            elapsed = Mathf.Min(
-                elapsed + Time.deltaTime,
-                totalDuration
-            );
-
+    
+            elapsed = continuous
+                ? elapsed + Time.deltaTime
+                : Mathf.Min(
+                    elapsed + Time.deltaTime,
+                    totalDuration
+                  );
+    
             UpdateOrbitCenter();
-
-            // Continuously advance the orbit angle.
-            float angle = initialAngle
-                + directionMultiplier
-                * angularSpeed
-                * elapsed;
-
-            // Smoothly converge toward the target radius.
+    
             float radiusProgress = Mathf.Clamp01(
                 elapsed / convergenceDuration
             );
-
+    
             float radius = Mathf.SmoothStep(
                 initialRadius,
                 circleRadius,
                 radiusProgress
             );
-
-            float radians = angle * Mathf.Deg2Rad;
-
+    
+            float angle;
+    
+            if (usePairedAngle)
+            {
+                float correction = Mathf.Lerp(
+                    initialAngleCorrection,
+                    0f,
+                    Mathf.SmoothStep(
+                        0f, 1f, radiusProgress
+                    )
+                );
+    
+                angle =
+                    pairedTargetAngle() + correction;
+            }
+            else
+            {
+                angle = initialAngle
+                    + directionMultiplier
+                    * angularSpeed
+                    * elapsed;
+            }
+    
+            float radians =
+                Mathf.Repeat(angle, 360f) * Mathf.Deg2Rad;
+    
             Vector2 orbitOffset = new Vector2(
                 Mathf.Cos(radians),
                 Mathf.Sin(radians)
             ) * radius;
-
+    
             transform.position =
                 (Vector2)orbitCenter.position + orbitOffset;
-
-            // =====================================
-            // PROJECTILE FIRING PHASE
-            // =====================================
-
+    
             if (elapsed >= windupDuration)
             {
                 if (!hasStartedFiring)
@@ -850,40 +1067,44 @@ public class ProjectileChargerEnemy : MonoBehaviour
                     hasStartedFiring = true;
                     ClearActiveTelegraphs();
                 }
-
-                // Only count time spent in the firing phase.
+    
                 float firingDelta =
-                    Mathf.Max(0f, elapsed - windupDuration)
+                    Mathf.Max(
+                        0f, elapsed - windupDuration
+                    )
                     - Mathf.Max(
-                        0f,
-                        previousElapsed - windupDuration
+                        0f, previousElapsed - windupDuration
                     );
-
+    
                 projectileTimer += firingDelta;
-
-                if (projectileTimer >= orbitProjectileInterval)
+    
+                float interval = Mathf.Max(
+                    0.01f,
+                    orbitProjectileInterval
+                );
+    
+                if (projectileTimer >= interval)
                 {
-                    projectileTimer = 0f;
+                    projectileTimer -= interval;
                     FireOrbitProjectilePattern();
                 }
             }
-
+    
             yield return null;
         }
-
-        // =========================================
-        // RETURN TO DASH PATTERN
-        // =========================================
-
+    
         ClearActiveTelegraphs();
-
-        ResetDashPattern();
-
-        PickRandomCircleTarget();
-
-        currentPattern = AttackPattern.DashPattern;
+    
+        if (!externallyControlled)
+        {
+            ResetDashPattern();
+            PickRandomCircleTarget();
+            currentPattern = AttackPattern.DashPattern;
+        }
+    
         isOrbitPatternRunning = false;
         canDash = true;
+    
         activeBehaviorCoroutine = null;
     }
 
