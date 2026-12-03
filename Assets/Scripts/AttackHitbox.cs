@@ -137,7 +137,7 @@ public class AttackHitbox : MonoBehaviour
     {
         EnemyHealth enemy = other.GetComponent<EnemyHealth>();
 
-        if (enemy == null)
+        if (enemy == null || !enemy.CanTakeDamage)
             return;
 
         if (enemiesHit.Contains(enemy))
