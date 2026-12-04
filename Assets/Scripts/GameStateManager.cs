@@ -70,31 +70,51 @@ public class GameStateManager : MonoBehaviour
         return SaveSystem.SaveSlotExists(slotIndex);
     }
 
-    public void LoadOrCreateSaveSlot(int slotIndex, string fallbackStartSceneName)
+
+    public bool TryLoadOrCreateSaveSlot(
+        int slotIndex,
+        string fallbackStartSceneName)
     {
         if (slotIndex <= 0)
+            return false;
+
+        SaveSystem.LoadResult result =
+            SaveSystem.TryLoadSlot(
+                slotIndex,
+                out SaveSlotData data
+            );
+
+        switch (result)
         {
-            Debug.LogWarning("Save slot index must be greater than zero.");
-            return;
+            case SaveSystem.LoadResult.Failed:
+                return false;
+
+            case SaveSystem.LoadResult.Missing:
+                if (!SaveSystem.TryCreateNewSlot(
+                    slotIndex,
+                    fallbackStartSceneName,
+                    Mathf.Max(1, startingMaxHealth),
+                    out data))
+                {
+                    return false;
+                }
+                break;
         }
 
-        SaveSlotData data = SaveSystem.LoadSlot(slotIndex);
-        if (data == null)
+        if (string.IsNullOrWhiteSpace(
+            data.newGameStartSceneName))
         {
-            data = SaveSystem.CreateNewSlot(slotIndex, fallbackStartSceneName,
-                Mathf.Max(1, startingMaxHealth));
-        }
-        else if (string.IsNullOrWhiteSpace(data.newGameStartSceneName) &&
-                 !string.IsNullOrWhiteSpace(fallbackStartSceneName))
-        {
-            data.newGameStartSceneName = fallbackStartSceneName;
-            SaveSystem.SaveSlot(data);
+            data.newGameStartSceneName =
+                fallbackStartSceneName;
         }
 
         progression.Apply(data);
         life.Reset(progression.MaxHealth);
         activeSaveSlotIndex = data.slotIndex;
+
+        return true;
     }
+
 
     public bool DeleteSaveSlot(int slotIndex)
     {
@@ -116,8 +136,11 @@ public class GameStateManager : MonoBehaviour
         if (!HasActiveSaveSlot)
             return false;
 
-        SaveSystem.SaveSlot(progression.CreateSaveData(activeSaveSlotIndex));
-        return true;
+        return SaveSystem.TrySaveSlot(
+            progression.CreateSaveData(
+                activeSaveSlotIndex
+            )
+        );
     }
 
     public void SetHealth(int newCurrentHealth, int newMaxHealth)
@@ -139,16 +162,42 @@ public class GameStateManager : MonoBehaviour
     public void UnlockAbility(PlayerAbilityType abilityType) => progression.UnlockAbility(abilityType);
     public bool IsAbilityUnlocked(PlayerAbilityType abilityType) => progression.IsAbilityUnlocked(abilityType);
 
-    public void SetInitialSpawn(string sceneName, Vector3 respawnPosition)
+    public void SetInitialSpawn(
+    string sceneName,
+    Vector3 respawnPosition)
     {
-        if (progression.TrySetInitialSpawn(sceneName, respawnPosition))
-            SaveCurrentSlot();
+        if (!progression.TrySetInitialSpawn(
+            sceneName, respawnPosition))
+        {
+            return;
+        }
+
+        if (HasActiveSaveSlot && !SaveCurrentSlot())
+        {
+            Debug.LogWarning(
+                "Initial spawn registered in memory, " +
+                "but could not be saved to disk."
+            );
+        }
     }
 
-    public void SetCheckpoint(string sceneName, Vector3 respawnPosition)
+    public void SetCheckpoint(
+        string sceneName,
+        Vector3 respawnPosition)
     {
-        if (progression.TrySetCheckpoint(sceneName, respawnPosition))
-            SaveCurrentSlot();
+        if (!progression.TrySetCheckpoint(
+            sceneName, respawnPosition))
+        {
+            return;
+        }
+
+        if (HasActiveSaveSlot && !SaveCurrentSlot())
+        {
+            Debug.LogWarning(
+                "Checkpoint activated in memory, " +
+                "but could not be saved to disk."
+            );
+        }
     }
 
     public void SetButtonActivated(string buttonId)

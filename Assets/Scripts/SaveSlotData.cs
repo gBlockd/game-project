@@ -12,6 +12,7 @@ using UnityEngine;
 [Serializable]
 public class SaveSlotData
 {
+    public int schemaVersion;
     public int slotIndex;
     public bool isInUse;
     public string lastSavedUtc;

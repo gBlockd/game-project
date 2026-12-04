@@ -96,7 +96,18 @@ public class SceneTransitionManager : MonoBehaviour
             return false;
         }
 
-        state.LoadOrCreateSaveSlot(slotIndex, fallbackScene);
+        if (!state.TryLoadOrCreateSaveSlot(
+            slotIndex,
+            fallbackScene))
+        {
+            Debug.LogError(
+                $"Could not start save slot {slotIndex}.",
+                this
+            );
+
+            return false;
+        }
+
         string destination = state.GetSceneNameForCurrentSave(fallbackScene);
         if (!CanLoadScene(destination))
         {
