@@ -18,8 +18,12 @@ public class GameStateManager : MonoBehaviour
     [FormerlySerializedAs("dashUnlocked")]
     [SerializeField] private bool startWithDashUnlocked;
 
-    private readonly RunProgressionState progression = new RunProgressionState();
-    private readonly RunLifeState life = new RunLifeState();
+    private readonly RunProgressionState progression =
+        new RunProgressionState();
+    private readonly RunLifeState life =
+        new RunLifeState();
+    public PlayerCapabilities Capabilities { get; } =
+        new PlayerCapabilities();
 
     private int activeSaveSlotIndex = -1;
     public int currentHealth => life.CurrentHealth;
@@ -27,8 +31,10 @@ public class GameStateManager : MonoBehaviour
 
     public int ActiveSaveSlotIndex => activeSaveSlotIndex;
     public bool HasActiveSaveSlot => activeSaveSlotIndex > 0;
-    public bool HasFlightAbility => progression.FlightUnlocked;
-    public bool HasDashAbility => progression.DashUnlocked;
+    public bool HasFlightAbility =>
+        Capabilities.Has(PlayerCapability.Flight);
+    public bool HasDashAbility =>
+        Capabilities.Has(PlayerCapability.Dash);
     public bool HasInitialSpawn => progression.HasInitialSpawn;
     public string InitialSpawnSceneName => progression.InitialSpawnSceneName;
     public Vector3 InitialSpawnPosition => progression.InitialSpawnPosition;
@@ -37,6 +43,38 @@ public class GameStateManager : MonoBehaviour
     public Vector3 CheckpointPosition => progression.CheckpointPosition;
 
     public event Action<string> ButtonActivated;
+
+    private void RefreshLegacyCapabilities()
+    {
+        // Mechanics that currently have no unlock requirement.
+        PlayerCapability available =
+            PlayerCapability.Dive |
+            PlayerCapability.Energy |
+            PlayerCapability.Healing |
+            PlayerCapability.Berserk |
+            PlayerCapability.Projectile |
+            PlayerCapability.RangedMelee |
+            PlayerCapability.ProjectileMark |
+            PlayerCapability.MarkCombo |
+            PlayerCapability.MarkCooldownRefresh |
+            PlayerCapability.MarkEnergyBonus;
+
+        // Mechanics currently unlocked through the flight pickup.
+        if (progression.FlightUnlocked)
+        {
+            available |= PlayerCapability.Flight |
+                         PlayerCapability.Glide;
+        }
+
+        // Mechanics currently unlocked through the dash pickup.
+        if (progression.DashUnlocked)
+        {
+            available |= PlayerCapability.Dash |
+                         PlayerCapability.EnergyDash;
+        }
+
+        Capabilities.Replace(available);
+    }
 
     private void Awake()
     {
@@ -49,9 +87,12 @@ public class GameStateManager : MonoBehaviour
         progression.Reset(startingMaxHealth, string.Empty);
         life.SetHealth(startingCurrentHealth, progression.MaxHealth);
         if (startWithFlightUnlocked)
-            UnlockFlight();
+            progression.UnlockAbility(PlayerAbilityType.Flight);
+
         if (startWithDashUnlocked)
-            UnlockDash();
+            progression.UnlockAbility(PlayerAbilityType.Dash);
+
+        RefreshLegacyCapabilities();
 
         Instance = this;
         transform.SetParent(null);
@@ -112,6 +153,8 @@ public class GameStateManager : MonoBehaviour
         life.Reset(progression.MaxHealth);
         activeSaveSlotIndex = data.slotIndex;
 
+        RefreshLegacyCapabilities();
+
         return true;
     }
 
@@ -124,9 +167,13 @@ public class GameStateManager : MonoBehaviour
         if (activeSaveSlotIndex == slotIndex)
         {
             string fallback = progression.StartSceneName;
+
             activeSaveSlotIndex = -1;
+
             progression.Reset(startingMaxHealth, fallback);
             life.Reset(progression.MaxHealth);
+
+            RefreshLegacyCapabilities();
         }
         return true;
     }
@@ -159,7 +206,12 @@ public class GameStateManager : MonoBehaviour
     public void ClearKilledEnemies() => life.ClearKilledEnemies();
     public void UnlockFlight() => UnlockAbility(PlayerAbilityType.Flight);
     public void UnlockDash() => UnlockAbility(PlayerAbilityType.Dash);
-    public void UnlockAbility(PlayerAbilityType abilityType) => progression.UnlockAbility(abilityType);
+    public void UnlockAbility(PlayerAbilityType abilityType)
+    {
+        progression.UnlockAbility(abilityType);
+
+        RefreshLegacyCapabilities();
+    }
     public bool IsAbilityUnlocked(PlayerAbilityType abilityType) => progression.IsAbilityUnlocked(abilityType);
 
     public void SetInitialSpawn(

@@ -56,6 +56,7 @@ public class PlayerMovement : MonoBehaviour
     private PlayerControlLock controlLock;
     private PlayerMotionOverride motion;
     private PlayerLocomotion locomotion;
+    private PlayerCapabilities capabilities;
 
     private float horizontalInput;
     private bool jumpPressed, flyHeld, diveHeld, dashPressed;
@@ -102,30 +103,84 @@ public class PlayerMovement : MonoBehaviour
         ResetMomentum();
     }
 
+
     public void RefreshUnlockedAbilityState()
     {
-        hasFlightAbility = GameStateManager.Instance != null && GameStateManager.Instance.HasFlightAbility;
-        hasDashAbility = GameStateManager.Instance != null && GameStateManager.Instance.HasDashAbility;
+        PlayerCapabilities source =
+            GameStateManager.Instance != null
+                ? GameStateManager.Instance.Capabilities
+                : null;
 
-        locomotion?.RefreshFlightAbility(hasFlightAbility, maxFlightTime);
-        currentDashCharges = hasDashAbility ? maxDashCharges : 0;
-
-        if (!hasFlightAbility)
-            flyHeld = false;
-
-        if (!hasDashAbility)
+        if (capabilities != source)
         {
-            dashPressed = false;
-            if (motion != null && (motion.IsDashing ||
-                motion.CurrentPhase == PlayerMotionOverride.Phase.DashCooldown))
-                motion.Cancel();
+            if (capabilities != null)
+                capabilities.Changed -= ApplyCapabilityState;
+
+            capabilities = source;
+
+            if (capabilities != null)
+                capabilities.Changed += ApplyCapabilityState;
         }
+
+        ApplyCapabilityState(
+            capabilities != null
+                ? capabilities.Current
+                : PlayerCapability.None
+        );
     }
+
 
     public void ResetMomentum()
     {
         motion?.Cancel();
         ResetLocomotionState();
+    }
+
+    private void ApplyCapabilityState(PlayerCapability available)
+    {
+        bool flightAvailable =
+            (available & PlayerCapability.Flight) != 0;
+
+        bool dashAvailable =
+            (available & PlayerCapability.Dash) != 0;
+
+        if (hasFlightAbility != flightAvailable)
+        {
+            hasFlightAbility = flightAvailable;
+
+            locomotion?.RefreshFlightAbility(
+                hasFlightAbility,
+                maxFlightTime
+            );
+
+            if (!hasFlightAbility)
+                flyHeld = false;
+        }
+
+        if (hasDashAbility != dashAvailable)
+        {
+            hasDashAbility = dashAvailable;
+
+            currentDashCharges = hasDashAbility
+                ? maxDashCharges
+                : 0;
+
+            if (!hasDashAbility)
+            {
+                dashPressed = false;
+
+                if (motion != null && motion.IsDashing)
+                {
+                    motion.Cancel();
+                    locomotion?.SetHorizontalSpeed(0f);
+                }
+            }
+        }
+    }
+    private void OnDestroy()
+    {
+        if (capabilities != null)
+            capabilities.Changed -= ApplyCapabilityState;
     }
 
     private void ResetLocomotionState()
