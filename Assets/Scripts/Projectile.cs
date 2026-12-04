@@ -78,27 +78,30 @@ public class Projectile : MonoBehaviour
         }
 
         EnemyHealth enemyHealth = other.GetComponent<EnemyHealth>();
+
         if (enemyHealth != null)
         {
-            if (!enemyHealth.CanTakeDamage)
+            if (enemyHealth.TryTakeDamage(damage))
             {
-                Destroy(gameObject);
-                return;
+                if (ownerEnergy != null)
+                {
+                    ownerEnergy.AddEnergy(
+                        ownerEnergy.projectileHitEnergy
+                    );
+                }
+        
+                if (!enemyHealth.IsDead)
+                {
+                    EnemyMark enemyMark =
+                        other.GetComponent<EnemyMark>();
+        
+                    if (enemyMark != null)
+                    {
+                        enemyMark.ApplyMark(markDuration);
+                    }
+                }
             }
-            
-            enemyHealth.TakeDamage(damage);
-
-            if (ownerEnergy != null)
-            {
-                ownerEnergy.AddEnergy(ownerEnergy.projectileHitEnergy);
-            }
-
-            EnemyMark enemyMark = other.GetComponent<EnemyMark>();
-            if (enemyMark != null)
-            {
-                enemyMark.ApplyMark(markDuration);
-            }
-
+        
             Destroy(gameObject);
         }
     }
