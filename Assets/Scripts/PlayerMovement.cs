@@ -267,13 +267,16 @@ public class PlayerMovement : MonoBehaviour
         if (IsMovementDisabled || motion.IsDashing)
             return;
 
-        PlayerGroundProbe.Settings probe = GetProbeSettings();
-        bool pressingIntoWall =
-            (horizontalInput < 0f && PlayerGroundProbe.IsAgainstWall(bodyCollider, probe, -1)) ||
-            (horizontalInput > 0f && PlayerGroundProbe.IsAgainstWall(bodyCollider, probe, 1));
+        locomotion.Step(
+            GetLocomotionSettings(),
+            horizontalInput,
+            jumpPressed,
+            flyHeld,
+            diveHeld,
+            hasFlightAbility,
+            Time.fixedDeltaTime
+        );
 
-        locomotion.Step(GetLocomotionSettings(), horizontalInput, jumpPressed,
-            flyHeld, diveHeld, hasFlightAbility, pressingIntoWall, Time.fixedDeltaTime);
         jumpPressed = false;
     }
 

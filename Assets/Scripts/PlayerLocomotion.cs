@@ -79,35 +79,49 @@ public sealed class PlayerLocomotion
                 rb.linearVelocity.y * multiplier);
     }
 
-    public void Step(Settings settings, float horizontalInput, bool jumpPressed,
-        bool flyHeld, bool diveHeld, bool hasFlight, bool pressingIntoWall, float deltaTime)
+    public void Step(
+        Settings settings,
+        float horizontalInput,
+        bool jumpPressed,
+        bool flyHeld,
+        bool diveHeld,
+        bool hasFlight,
+        float deltaTime)
     {
-        ApplyHorizontal(settings, horizontalInput, pressingIntoWall, deltaTime);
+        ApplyHorizontal(settings, horizontalInput, deltaTime);
         ApplyJump(settings, jumpPressed, hasFlight && flyHeld);
         ApplyFlight(settings, hasFlight, flyHeld, deltaTime);
         ApplyGravityAndFallLimit(settings, hasFlight, flyHeld, diveHeld);
     }
 
-    private void ApplyHorizontal(Settings settings, float input, bool pressingIntoWall,
+    private void ApplyHorizontal(
+        Settings settings,
+        float input,
         float deltaTime)
     {
-        if (pressingIntoWall)
-        {
-            horizontalSpeed = 0f;
-        }
-        else if (isInFlightMode)
+        if (isInFlightMode)
         {
             float targetSpeed = input * settings.MoveSpeed * 2f;
+
             float rate = Mathf.Abs(targetSpeed) > 0.01f
-                ? settings.Acceleration * 2f : settings.Deceleration * 2f;
-            horizontalSpeed = Mathf.MoveTowards(horizontalSpeed, targetSpeed, rate * deltaTime);
+                ? settings.Acceleration * 2f
+                : settings.Deceleration * 2f;
+
+            horizontalSpeed = Mathf.MoveTowards(
+                horizontalSpeed,
+                targetSpeed,
+                rate * deltaTime
+            );
         }
         else
         {
             horizontalSpeed = input * settings.MoveSpeed;
         }
 
-        rb.linearVelocity = new Vector2(horizontalSpeed, rb.linearVelocity.y);
+        rb.linearVelocity = new Vector2(
+            horizontalSpeed,
+            rb.linearVelocity.y
+        );
     }
 
     private void ApplyJump(Settings settings, bool jumpPressed, bool flightTakesPriority)
