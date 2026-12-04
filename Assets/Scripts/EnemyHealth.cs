@@ -53,13 +53,12 @@ public class EnemyHealth : MonoBehaviour
         }
     }
 
-    public void TakeDamage(int amount)
+    public bool TryTakeDamage(int amount)
     {
         if (!CanTakeDamage || amount <= 0)
-            return;
+            return false;
     
-        currentHealth -= amount;
-        currentHealth = Mathf.Max(currentHealth, 0);
+        currentHealth = Mathf.Max(currentHealth - amount, 0);
     
         if (damageFlash != null)
         {
@@ -70,6 +69,13 @@ public class EnemyHealth : MonoBehaviour
         {
             Die();
         }
+    
+        return true;
+    }
+
+    public void TakeDamage(int amount)
+    {
+        TryTakeDamage(amount);
     }
 
     public void Heal(int amount)
