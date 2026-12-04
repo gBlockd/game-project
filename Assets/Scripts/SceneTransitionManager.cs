@@ -96,8 +96,6 @@ public class SceneTransitionManager : MonoBehaviour
         if (!isTransitioning)
             yield break;
 
-        yield return null;
-
         PlayerHealth player = FindAnyObjectByType<PlayerHealth>();
         if (player == null)
         {
@@ -108,6 +106,7 @@ public class SceneTransitionManager : MonoBehaviour
         }
 
         FreezePlayer(player.gameObject);
+        yield return null;
 
         if (hasPendingEntrance)
         {
