@@ -10,7 +10,8 @@ using UnityEngine;
 /// - damages the player on contact,
 /// - destroys itself after hitting the player or after its lifetime expires.
 /// </summary>
-public class EnemySpeedShiftProjectile : MonoBehaviour
+public class EnemySpeedShiftProjectile :
+    MonoBehaviour, IEnemyProjectile
 {
     [Header("Projectile Settings")]
     public float initialSpeed = 18f;

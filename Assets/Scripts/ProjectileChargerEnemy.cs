@@ -1,6 +1,5 @@
 
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -156,8 +155,8 @@ public class ProjectileChargerEnemy :
 
     private System.Func<float> pairedTargetAngle;
 
-    private readonly List<AttackTelegraphLine> activeTelegraphs =
-        new List<AttackTelegraphLine>();
+    private readonly AttackTelegraphGroup telegraphs =
+        new AttackTelegraphGroup();
 
     public bool CanDealContactDamage => isDashing;
 
@@ -288,7 +287,7 @@ public class ProjectileChargerEnemy :
         isDashing = false;
         isOrbitPatternRunning = false;
 
-        ClearActiveTelegraphs();
+        telegraphs.Clear();
         ReleaseEnrageInvulnerability();
 
         isActionRunning = false;
@@ -310,7 +309,7 @@ public class ProjectileChargerEnemy :
         currentVelocity = Vector2.zero;
         dashDirection = Vector2.zero;
 
-        ClearActiveTelegraphs();
+        telegraphs.Clear();
         ReleaseEnrageInvulnerability();
     }
 
@@ -697,7 +696,7 @@ public class ProjectileChargerEnemy :
             yield return null;
         }
 
-        ClearActiveTelegraphs();
+        telegraphs.Clear();
 
         // Cancel safely if the player no longer exists.
         if (player == null)
@@ -1019,7 +1018,7 @@ public class ProjectileChargerEnemy :
                 {
                     hasStartedFiring = true;
 
-                    ClearActiveTelegraphs();
+                    telegraphs.Clear();
                 }
 
                 float firingDelta =
@@ -1050,7 +1049,7 @@ public class ProjectileChargerEnemy :
             yield return null;
         }
 
-        ClearActiveTelegraphs();
+        telegraphs.Clear();
 
         if (!externallyControlled)
         {
@@ -1118,31 +1117,31 @@ public class ProjectileChargerEnemy :
         }
     }
 
+
     // =========================================
     // ATTACK TELEGRAPHS
     // =========================================
 
     private void ShowDashProjectileTelegraphs()
     {
-        if (telegraphLinePrefab == null ||
-            projectileSpawnPoint == null ||
-            player == null)
-        {
-            return;
-        }
-
-        SpawnTrackingTelegraphLine(
+        telegraphs.ShowTracking(
+            telegraphLinePrefab,
+            transform,
             projectileSpawnPoint,
             player,
+            telegraphLineLength,
             dashAimDuration,
             projectileSpreadAngle,
             projectileTelegraphColor,
             projectileTelegraphWidth
         );
 
-        SpawnTrackingTelegraphLine(
+        telegraphs.ShowTracking(
+            telegraphLinePrefab,
+            transform,
             projectileSpawnPoint,
             player,
+            telegraphLineLength,
             dashAimDuration,
             -projectileSpreadAngle,
             projectileTelegraphColor,
@@ -1152,105 +1151,43 @@ public class ProjectileChargerEnemy :
 
     private void ShowOrbitTelegraphs(float duration)
     {
-        if (telegraphLinePrefab == null ||
-            orbitCenter == null)
-        {
-            return;
-        }
-
         if (useFastOrbitVariant)
         {
-            SpawnTrackingTelegraphLine(
+            telegraphs.ShowTracking(
+                telegraphLinePrefab,
+                transform,
                 transform,
                 orbitCenter,
+                telegraphLineLength,
                 duration,
                 projectileSpreadAngle
             );
 
-            SpawnTrackingTelegraphLine(
+            telegraphs.ShowTracking(
+                telegraphLinePrefab,
+                transform,
                 transform,
                 orbitCenter,
+                telegraphLineLength,
                 duration,
                 -projectileSpreadAngle
             );
         }
         else
         {
-            SpawnTrackingTelegraphLine(
+            telegraphs.ShowTracking(
+                telegraphLinePrefab,
+                transform,
                 transform,
                 orbitCenter,
+                telegraphLineLength,
                 duration,
                 0f
             );
         }
     }
 
-    private void SpawnTrackingTelegraphLine(
-        Transform origin,
-        Transform target,
-        float duration,
-        float angleOffsetDegrees,
-        Color? color = null,
-        float width = 0.08f
-    )
-    {
-        if (telegraphLinePrefab == null ||
-            origin == null ||
-            target == null)
-        {
-            return;
-        }
 
-        GameObject telegraphObject = Instantiate(
-            telegraphLinePrefab,
-            origin.position,
-            Quaternion.identity
-        );
-
-        AttackTelegraphLine telegraphLine =
-            telegraphObject.GetComponent<AttackTelegraphLine>();
-
-        if (telegraphLine != null)
-        {
-            telegraphLine.InitializeTracking(
-                origin,
-                target,
-                telegraphLineLength,
-                duration,
-                angleOffsetDegrees,
-                color ?? Color.white,
-                width
-            );
-
-            RegisterTelegraph(telegraphLine);
-        }
-        else
-        {
-            Destroy(telegraphObject);
-        }
-    }
-
-    private void RegisterTelegraph(
-        AttackTelegraphLine telegraphLine
-    )
-    {
-        activeTelegraphs.Add(telegraphLine);
-
-        telegraphLine.SetOwner(transform);
-    }
-
-    private void ClearActiveTelegraphs()
-    {
-        for (int i = 0; i < activeTelegraphs.Count; i++)
-        {
-            if (activeTelegraphs[i] != null)
-            {
-                Destroy(activeTelegraphs[i].gameObject);
-            }
-        }
-
-        activeTelegraphs.Clear();
-    }
 
     // =========================================
     // PROJECTILE ATTACKS
@@ -1260,165 +1197,41 @@ public class ProjectileChargerEnemy :
         Vector2 lockedTargetPosition
     )
     {
-        if (projectilePrefab == null ||
-            projectileSpawnPoint == null)
-        {
-            return;
-        }
-
-        Vector2 direction =
-            (lockedTargetPosition -
-            (Vector2)projectileSpawnPoint.position).normalized;
-
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            direction = Vector2.down;
-        }
-
-        Vector2 upperDirection =
-            RotateVector(
-                direction,
-                projectileSpreadAngle
-            );
-
-        Vector2 lowerDirection =
-            RotateVector(
-                direction,
-                -projectileSpreadAngle
-            );
-
-        SpawnProjectile(
+        EnemyProjectileSpawner.FirePairAt(
             projectilePrefab,
-            upperDirection
-        );
-
-        SpawnProjectile(
-            projectilePrefab,
-            lowerDirection
+            projectileSpawnPoint,
+            lockedTargetPosition,
+            projectileSpreadAngle,
+            Vector2.down
         );
     }
 
     private void FireOrbitProjectilePattern()
     {
+        if (orbitCenter == null)
+            return;
+
         if (useFastOrbitVariant)
         {
-            FireFastOrbitProjectilesAtCenter();
+            EnemyProjectileSpawner.FirePairAt(
+                dashProjectilePrefab,
+                projectileSpawnPoint,
+                orbitCenter.position,
+                projectileSpreadAngle,
+                Vector2.right
+            );
         }
         else
         {
-            FireProjectileAtCenter();
-        }
-    }
-
-    private void FireFastOrbitProjectilesAtCenter()
-    {
-        if (dashProjectilePrefab == null ||
-            projectileSpawnPoint == null ||
-            orbitCenter == null)
-        {
-            return;
-        }
-
-        Vector2 direction =
-            ((Vector2)orbitCenter.position -
-             (Vector2)projectileSpawnPoint.position).normalized;
-
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            direction = Vector2.right;
-        }
-
-        Vector2 upperDirection =
-            RotateVector(
-                direction,
-                projectileSpreadAngle
+            EnemyProjectileSpawner.FireAt(
+                projectilePrefab,
+                projectileSpawnPoint,
+                orbitCenter.position,
+                Vector2.right
             );
-
-        Vector2 lowerDirection =
-            RotateVector(
-                direction,
-                -projectileSpreadAngle
-            );
-
-        SpawnProjectile(
-            dashProjectilePrefab,
-            upperDirection
-        );
-
-        SpawnProjectile(
-            dashProjectilePrefab,
-            lowerDirection
-        );
-    }
-
-    private void FireProjectileAtCenter()
-    {
-        if (projectilePrefab == null ||
-            projectileSpawnPoint == null ||
-            orbitCenter == null)
-        {
-            return;
-        }
-
-        Vector2 direction =
-            ((Vector2)orbitCenter.position -
-             (Vector2)projectileSpawnPoint.position).normalized;
-
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            direction = Vector2.right;
-        }
-
-        SpawnProjectile(
-            projectilePrefab,
-            direction
-        );
-    }
-
-    private Vector2 RotateVector(
-        Vector2 direction,
-        float degrees
-    )
-    {
-        float radians = degrees * Mathf.Deg2Rad;
-
-        float cos = Mathf.Cos(radians);
-        float sin = Mathf.Sin(radians);
-
-        return new Vector2(
-            direction.x * cos - direction.y * sin,
-            direction.x * sin + direction.y * cos
-        ).normalized;
-    }
-
-    private void SpawnProjectile(
-        GameObject prefabToSpawn,
-        Vector2 direction
-    )
-    {
-        GameObject projectileObject = Instantiate(
-            prefabToSpawn,
-            projectileSpawnPoint.position,
-            Quaternion.identity
-        );
-
-        EnemyProjectile regularProjectile =
-            projectileObject.GetComponent<EnemyProjectile>();
-
-        if (regularProjectile != null)
-        {
-            regularProjectile.Initialize(direction);
-            return;
-        }
-
-        EnemySpeedShiftProjectile shiftingProjectile =
-            projectileObject.GetComponent<EnemySpeedShiftProjectile>();
-
-        if (shiftingProjectile != null)
-        {
-            shiftingProjectile.Initialize(direction);
         }
     }
+
 
     // =========================================
     // EDITOR VISUALIZATION
@@ -1507,15 +1320,17 @@ public class ProjectileChargerEnemy :
                 previewDirection = Vector2.right;
             }
 
-            Vector2 previewUp = RotateVector(
-                previewDirection,
-                projectileSpreadAngle
-            );
+            Vector2 previewUp =
+                EnemyProjectileSpawner.RotateDirection(
+                    previewDirection,
+                    projectileSpreadAngle
+                );
 
-            Vector2 previewDown = RotateVector(
-                previewDirection,
-                -projectileSpreadAngle
-            );
+            Vector2 previewDown =
+                EnemyProjectileSpawner.RotateDirection(
+                    previewDirection,
+                    -projectileSpreadAngle
+                );
 
             Gizmos.DrawLine(
                 projectileSpawnPoint.position,

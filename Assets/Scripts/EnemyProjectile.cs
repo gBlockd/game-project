@@ -11,7 +11,8 @@ using UnityEngine;
 /// - damages the player on contact,
 /// - destroys itself after hitting the player.
 /// </summary>
-public class EnemyProjectile : MonoBehaviour
+public class EnemyProjectile :
+    MonoBehaviour, IEnemyProjectile
 {
     [Header("Projectile Settings")]
     public float speed = 12f;

@@ -232,27 +232,15 @@ public class RangedFlyingEnemy : MonoBehaviour, IFlyingEnemyMovement
 
     private void FireProjectileAtPlayer()
     {
-        if (projectilePrefab == null || projectileSpawnPoint == null || player == null)
+        if (player == null)
             return;
 
-        Vector2 direction = ((Vector2)player.position - (Vector2)projectileSpawnPoint.position).normalized;
-
-        if (direction.sqrMagnitude < 0.0001f)
-        {
-            direction = Vector2.left;
-        }
-
-        GameObject projectileObject = Instantiate(
+        EnemyProjectileSpawner.FireAt(
             projectilePrefab,
-            projectileSpawnPoint.position,
-            Quaternion.identity
+            projectileSpawnPoint,
+            player.position,
+            Vector2.left
         );
-
-        EnemyProjectile projectile = projectileObject.GetComponent<EnemyProjectile>();
-        if (projectile != null)
-        {
-            projectile.Initialize(direction);
-        }
     }
 
     public void FreezeMovement()
