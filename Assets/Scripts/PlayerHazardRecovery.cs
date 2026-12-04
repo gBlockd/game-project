@@ -1,6 +1,6 @@
+
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class PlayerHazardRecovery : MonoBehaviour
 {
@@ -16,34 +16,44 @@ public class PlayerHazardRecovery : MonoBehaviour
 
     public bool IsRecovering => isRecovering;
 
+    public event System.Action HazardRecoveryStarted;
+
     private void Awake()
     {
         playerHealth = GetComponent<PlayerHealth>();
         playerMovement = GetComponent<PlayerMovement>();
         controlLock = GetComponent<PlayerControlLock>();
+
         currentRecoveryPosition = transform.position;
     }
 
     /// <summary>
-    /// Sets the current recovery position using a matching HazardRecoveryPoint ID.
+    /// Sets the current recovery position using a matching
+    /// HazardRecoveryPoint ID.
     /// </summary>
     public void SetRecoveryPointById(string recoveryPointId)
     {
         if (string.IsNullOrWhiteSpace(recoveryPointId))
             return;
 
-        HazardRecoveryPoint[] recoveryPoints = FindObjectsByType<HazardRecoveryPoint>();
+        HazardRecoveryPoint[] recoveryPoints =
+            FindObjectsByType<HazardRecoveryPoint>();
 
         for (int i = 0; i < recoveryPoints.Length; i++)
         {
             if (recoveryPoints[i].recoveryPointId == recoveryPointId)
             {
-                currentRecoveryPosition = recoveryPoints[i].transform.position;
+                currentRecoveryPosition =
+                    recoveryPoints[i].transform.position;
+
                 return;
             }
         }
 
-        Debug.LogWarning("No HazardRecoveryPoint found with ID: " + recoveryPointId);
+        Debug.LogWarning(
+            "No HazardRecoveryPoint found with ID: "
+            + recoveryPointId
+        );
     }
 
     public void HandleHazardHit(int damage)
@@ -61,13 +71,11 @@ public class PlayerHazardRecovery : MonoBehaviour
     {
         isRecovering = true;
 
-        ResetProjectileChargers();
-
         Vector2 returnPosition = currentRecoveryPosition;
 
         playerHealth.TakeDamage(damage);
 
-        // If the hit killed the player, let the normal death/respawn flow handle it.
+        // Lethal damage is handled by the respawn system.
         if (playerHealth.IsDead)
         {
             isRecovering = false;
@@ -75,6 +83,9 @@ public class PlayerHazardRecovery : MonoBehaviour
         }
 
         FreezePlayer();
+
+        // Notify interested systems of nonlethal recovery.
+        HazardRecoveryStarted?.Invoke();
 
         yield return new WaitForSeconds(recoveryPauseDuration);
 
@@ -88,6 +99,7 @@ public class PlayerHazardRecovery : MonoBehaviour
         transform.position = returnPosition;
 
         Rigidbody2D rb = GetComponent<Rigidbody2D>();
+
         if (rb != null)
         {
             rb.linearVelocity = Vector2.zero;
@@ -102,16 +114,6 @@ public class PlayerHazardRecovery : MonoBehaviour
         UnfreezePlayer();
 
         isRecovering = false;
-    }
-
-    private void ResetProjectileChargers()
-    {
-        ProjectileChargerEnemy[] projectileChargers = FindObjectsByType<ProjectileChargerEnemy>();
-
-        for (int i = 0; i < projectileChargers.Length; i++)
-        {
-            projectileChargers[i].ResetAttackLoop();
-        }
     }
 
     private void FreezePlayer()
