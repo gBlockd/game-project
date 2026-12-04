@@ -201,6 +201,7 @@ GameObject:
   - component: {fileID: 5315897946502692765}
   - component: {fileID: 3519039941351092406}
   - component: {fileID: -1257980162341698478}
+  - component: {fileID: 5830268635520350730}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -744,3 +745,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerBerserkAbility
   berserkDuration: 5
   berserkColor: {r: 1, g: 0, b: 0, a: 1}
+--- !u!114 &5830268635520350730
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3726930671731581257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9dfd6738607e5ac4fa6f83bfd306252c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCombat
+  meleeHitEnergy: 5
+  projectileHitEnergy: 3
+  markedComboBonusEnergy: 3

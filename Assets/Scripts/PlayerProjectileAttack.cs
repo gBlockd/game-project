@@ -31,8 +31,7 @@ public class PlayerProjectileAttack : MonoBehaviour
 
     // Tracks the currently running cooldown coroutine so it can be interrupted or refreshed.
     private Coroutine cooldownCoroutine;
-    private PlayerBerserkAbility berserkAbility;
-    private PlayerEnergy playerEnergy;
+    private PlayerCombat combat;
 
     // Public read-only access for UI or other gameplay systems.
     public bool CanFireProjectile => canFireProjectile;
@@ -42,9 +41,26 @@ public class PlayerProjectileAttack : MonoBehaviour
     /// </summary>
     private void Awake()
     {
-        mainCamera = UnityEngine.Camera.main;
-        playerEnergy = GetComponent<PlayerEnergy>();
-        berserkAbility = GetComponent<PlayerBerserkAbility>();
+        mainCamera = Camera.main;
+        combat = GetComponent<PlayerCombat>();
+
+        if (combat != null)
+            combat.MarkedComboResolved += OnMarkedComboResolved;
+    }
+    private void OnDestroy()
+    {
+        if (combat != null)
+            combat.MarkedComboResolved -= OnMarkedComboResolved;
+    }
+
+    private void OnMarkedComboResolved()
+    {
+        if (combat.HasCapability(
+            PlayerCapability.Projectile |
+            PlayerCapability.MarkCooldownRefresh))
+        {
+            RefreshProjectileCooldown();
+        }
     }
 
     /// <summary>
@@ -91,13 +107,10 @@ public class PlayerProjectileAttack : MonoBehaviour
 
     private bool CanUseProjectileAttack()
     {
-        if (!canFireProjectile)
-            return false;
-
-        if (berserkAbility != null && berserkAbility.IsActive)
-            return false;
-
-        return true;
+        return canFireProjectile &&
+            combat != null &&
+            combat.CanStartAttacks &&
+            combat.CanUseProjectile;
     }
 
     /// <summary>
@@ -108,7 +121,7 @@ public class PlayerProjectileAttack : MonoBehaviour
     /// </summary>
     private void FireProjectile()
     {
-        if (projectilePrefab == null || projectileSpawnPoint == null || mainCamera == null)
+        if (projectilePrefab == null || projectileSpawnPoint == null || mainCamera == null || Mouse.current == null)
             return;
 
         Vector3 mouseScreenPosition = Mouse.current.position.ReadValue();
@@ -130,11 +143,21 @@ public class PlayerProjectileAttack : MonoBehaviour
             Quaternion.identity
         );
 
-        Projectile projectile = projectileObject.GetComponent<Projectile>();
-        if (projectile != null)
+        Projectile projectile =
+            projectileObject.GetComponent<Projectile>();
+
+        if (projectile == null)
         {
-            projectile.Initialize(direction, playerEnergy);
+            Debug.LogError(
+                "Player projectile prefab is missing Projectile.",
+                projectileObject
+            );
+
+            Destroy(projectileObject);
+            return;
         }
+
+        projectile.Initialize(direction, combat);
 
         StartProjectileCooldown();
     }

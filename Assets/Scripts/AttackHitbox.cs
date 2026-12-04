@@ -1,56 +1,44 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// Handles melee hit detection for the player's attack hitbox.
-/// 
-/// This script:
-/// - damages enemies that overlap the hitbox,
-/// - prevents the same enemy from being hit multiple times during one attack,
-/// - applies knockback to eligible enemies,
-/// - consumes enemy marks when present,
-/// - applies bonus damage and bonus energy for consuming a mark,
-/// - refreshes projectile cooldown when a marked enemy is hit by melee,
-/// - activates checkpoints hit by the player's melee attack,
-/// - activates buttons hit by the player's melee attack.
-/// </summary>
 public class AttackHitbox : MonoBehaviour
 {
     [Header("Damage")]
     public int damage = 10;
     public int markedBonusDamage = 30;
 
-    [Header("References")]
-    public PlayerProjectileAttack playerProjectileAttack;
+    private readonly HashSet<EnemyHealth> enemiesHit =
+        new HashSet<EnemyHealth>();
 
-    private readonly HashSet<EnemyHealth> enemiesHit = new HashSet<EnemyHealth>();
-    private readonly HashSet<Checkpoint> checkpointsHit = new HashSet<Checkpoint>();
-    private readonly HashSet<DoorButton> buttonsHit = new HashSet<DoorButton>();
+    private readonly HashSet<Checkpoint> checkpointsHit =
+        new HashSet<Checkpoint>();
+
+    private readonly HashSet<DoorButton> buttonsHit =
+        new HashSet<DoorButton>();
+
+    private readonly List<Collider2D> overlapResults =
+        new List<Collider2D>();
 
     private Collider2D hitboxCollider;
-    private Transform ownerTransform;
-    private PlayerHealth ownerHealth;
-    private PlayerEnergy ownerEnergy;
+    private PlayerCombat ownerCombat;
 
     private void Awake()
     {
         hitboxCollider = GetComponent<Collider2D>();
     }
 
-    /// <summary>
-    /// Assigns the player references used by detached hitboxes, such as ranged melee attacks.
-    /// Regular child hitboxes can still fall back to GetComponentInParent.
-    /// </summary>
-    public void ConfigureOwner(Transform newOwnerTransform, PlayerHealth newOwnerHealth, PlayerProjectileAttack newPlayerProjectileAttack, PlayerEnergy newOwnerEnergy = null)
+    public void ConfigureOwner(PlayerCombat combat)
     {
-        ownerTransform = newOwnerTransform;
-        ownerHealth = newOwnerHealth;
-        ownerEnergy = newOwnerEnergy;
+        ownerCombat = combat;
+    }
 
-        if (newPlayerProjectileAttack != null)
-        {
-            playerProjectileAttack = newPlayerProjectileAttack;
-        }
+    private PlayerCombat GetOwnerCombat()
+    {
+        if (ownerCombat != null)
+            return ownerCombat;
+
+        return GetComponentInParent<PlayerCombat>();
     }
 
     private void OnEnable()
@@ -58,6 +46,7 @@ public class AttackHitbox : MonoBehaviour
         enemiesHit.Clear();
         checkpointsHit.Clear();
         buttonsHit.Clear();
+
         CheckForOverlappingObjects();
     }
 
@@ -66,18 +55,10 @@ public class AttackHitbox : MonoBehaviour
         TryInteract(other);
     }
 
-    /// <summary>
-    /// Checks all colliders currently overlapping this hitbox and applies hit behavior.
-    ///
-    /// This is public so moving hitboxes can scan after they move, instead of relying
-    /// only on trigger-enter events that may miss fast transform-based movement.
-    /// </summary>
     public void CheckForOverlappingObjects()
     {
         if (hitboxCollider == null)
-        {
             hitboxCollider = GetComponent<Collider2D>();
-        }
 
         if (hitboxCollider == null)
             return;
@@ -87,139 +68,77 @@ public class AttackHitbox : MonoBehaviour
         ContactFilter2D filter = new ContactFilter2D();
         filter.useTriggers = true;
 
-        Collider2D[] results = new Collider2D[10];
-        int count = hitboxCollider.Overlap(filter, results);
+        overlapResults.Clear();
+
+        int count = hitboxCollider.Overlap(
+            filter,
+            overlapResults
+        );
 
         for (int i = 0; i < count; i++)
         {
-            TryInteract(results[i]);
+            TryInteract(overlapResults[i]);
         }
     }
 
     private void TryInteract(Collider2D other)
     {
-        TryActivateCheckpoint(other);
+        if (other == null)
+            return;
+
+        PlayerCombat combat = GetOwnerCombat();
+
+        if (combat == null ||
+            combat.Health == null ||
+            combat.Health.IsDead)
+        {
+            return;
+        }
+
+        TryActivateCheckpoint(other, combat.Health);
         TryActivateButton(other);
-        TryDamageEnemy(other);
+        TryDamageEnemy(other, combat);
     }
 
-    private void TryActivateCheckpoint(Collider2D other)
+    private void TryActivateCheckpoint(
+        Collider2D other,
+        PlayerHealth health)
     {
         Checkpoint checkpoint = other.GetComponent<Checkpoint>();
-        if (checkpoint == null)
-            return;
 
-        if (checkpointsHit.Contains(checkpoint))
-            return;
-
-        PlayerHealth playerHealth = GetOwnerHealth();
-        if (playerHealth == null)
-            return;
-
-        checkpoint.Activate(playerHealth);
-        checkpointsHit.Add(checkpoint);
+        if (checkpoint != null && checkpointsHit.Add(checkpoint))
+        {
+            checkpoint.Activate(health);
+        }
     }
 
     private void TryActivateButton(Collider2D other)
     {
         DoorButton button = other.GetComponent<DoorButton>();
-        if (button == null)
-            return;
 
-        if (buttonsHit.Contains(button))
-            return;
-
-        button.Activate();
-        buttonsHit.Add(button);
+        if (button != null && buttonsHit.Add(button))
+        {
+            button.Activate();
+        }
     }
 
-
-
-    private void TryDamageEnemy(Collider2D other)
+    private void TryDamageEnemy(
+        Collider2D other,
+        PlayerCombat combat)
     {
         EnemyHealth enemy = other.GetComponent<EnemyHealth>();
 
-        if (enemy == null || enemiesHit.Contains(enemy))
+        if (enemy == null || !enemiesHit.Add(enemy))
             return;
 
-        EnemyMark enemyMark = other.GetComponent<EnemyMark>();
+        bool accepted = combat.TryResolveHit(
+            enemy,
+            PlayerHitKind.Melee,
+            damage,
+            markedBonusDamage
+        );
 
-        bool markedCombo = enemyMark != null && enemyMark.IsMarked;
-
-        int totalDamage = damage;
-
-        if (markedCombo)
-        {
-            totalDamage += markedBonusDamage;
-        }
-
-        if (!enemy.TryTakeDamage(totalDamage))
-            return;
-
-        enemiesHit.Add(enemy);
-
-        if (!enemy.IsDead)
-        {
-            IEnemyKnockback knockback =
-                other.GetComponent<IEnemyKnockback>();
-
-            if (knockback != null)
-            {
-                knockback.ApplyKnockback(GetOwnerPosition());
-            }
-        }
-
-        PlayerEnergy playerEnergy = GetOwnerEnergy();
-
-        if (playerEnergy != null)
-        {
-            playerEnergy.AddEnergy(playerEnergy.meleeHitEnergy);
-        }
-
-        if (markedCombo)
-        {
-            enemyMark.ConsumeMark();
-
-            if (playerProjectileAttack != null)
-            {
-                playerProjectileAttack.RefreshProjectileCooldown();
-            }
-
-            if (playerEnergy != null)
-            {
-                playerEnergy.AddEnergy(
-                    playerEnergy.markedComboBonusEnergy
-                );
-            }
-        }
-    }
-
-
-
-    private PlayerHealth GetOwnerHealth()
-    {
-        if (ownerHealth != null)
-            return ownerHealth;
-
-        return GetComponentInParent<PlayerHealth>();
-    }
-
-    private PlayerEnergy GetOwnerEnergy()
-    {
-        if (ownerEnergy != null)
-            return ownerEnergy;
-
-        return GetComponentInParent<PlayerEnergy>();
-    }
-
-    private Vector2 GetOwnerPosition()
-    {
-        if (ownerTransform != null)
-            return ownerTransform.position;
-
-        if (transform.parent != null)
-            return transform.parent.position;
-
-        return transform.position;
+        if (!accepted)
+            enemiesHit.Remove(enemy);
     }
 }

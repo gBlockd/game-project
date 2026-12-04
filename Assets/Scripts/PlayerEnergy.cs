@@ -7,9 +7,6 @@ public class PlayerEnergy : MonoBehaviour
     [Header("Energy")]
     public int energyPerCharge = 100;
     public int maxCharges = 1;
-    public int meleeHitEnergy = 5;
-    public int projectileHitEnergy = 3;
-    public int markedComboBonusEnergy = 3;
 
     private int currentEnergy;
     private PlayerCapabilities capabilities;

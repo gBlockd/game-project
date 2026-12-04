@@ -49,10 +49,7 @@ public class PlayerAttack : MonoBehaviour
     private bool canAttack = true;
     private bool canRangedMelee = true;
 
-    private PlayerHealth playerHealth;
-    private PlayerProjectileAttack playerProjectileAttack;
-    private PlayerEnergy playerEnergy;
-    private PlayerBerserkAbility berserkAbility;
+    private PlayerCombat combat;
 
     /// <summary>
     /// Caches references used by melee and ranged melee attacks.
@@ -60,10 +57,7 @@ public class PlayerAttack : MonoBehaviour
     private void Awake()
     {
         mainCamera = Camera.main;
-        playerHealth = GetComponent<PlayerHealth>();
-        playerProjectileAttack = GetComponent<PlayerProjectileAttack>();
-        playerEnergy = GetComponent<PlayerEnergy>();
-        berserkAbility = GetComponent<PlayerBerserkAbility>();
+        combat = GetComponent<PlayerCombat>();
     }
 
     private void OnEnable()
@@ -108,22 +102,27 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Directly sets the active attack mode. Useful for UI buttons, pickups, or other scripts.
-    /// </summary>
+
     public void SetAttackMode(AttackMode attackMode)
     {
+        if (attackMode == AttackMode.RangedMelee &&
+            (combat == null ||
+             !combat.HasCapability(PlayerCapability.RangedMelee)))
+        {
+            currentAttackMode = AttackMode.CloseMelee;
+            return;
+        }
+
         currentAttackMode = attackMode;
     }
 
-    /// <summary>
-    /// Switches between the two attack modes.
-    /// </summary>
     public void ToggleAttackMode()
     {
-        currentAttackMode = currentAttackMode == AttackMode.CloseMelee
-            ? AttackMode.RangedMelee
-            : AttackMode.CloseMelee;
+        SetAttackMode(
+            currentAttackMode == AttackMode.CloseMelee
+                ? AttackMode.RangedMelee
+                : AttackMode.CloseMelee
+        );
     }
 
     /// <summary>
@@ -156,46 +155,45 @@ public class PlayerAttack : MonoBehaviour
     }
     private void Update()
     {
-        if (attackPressed)
+        if (combat == null || !combat.CanStartAttacks)
         {
-            TryPerformCurrentAttackMode();
+            ClearInputState();
+            return;
         }
 
-        if (rangedMeleePressed && canRangedMelee)
+        if (!combat.HasCapability(PlayerCapability.RangedMelee))
+            currentAttackMode = AttackMode.CloseMelee;
+
+        if (attackPressed)
+            TryPerformCurrentAttackMode();
+
+        if (rangedMeleePressed &&
+            canRangedMelee &&
+            combat.CanUseRangedMelee)
         {
             StartCoroutine(PerformRangedMeleeAttack());
         }
 
-        attackPressed = false;
-        rangedMeleePressed = false;
+        ClearInputState();
     }
 
     private void TryPerformCurrentAttackMode()
     {
-        if (berserkAbility != null && berserkAbility.IsActive)
+        bool useRangedMelee =
+            combat.IsRangedMeleeForced ||
+            (currentAttackMode == AttackMode.RangedMelee &&
+             combat.CanUseRangedMelee);
+
+        if (useRangedMelee)
         {
             if (canRangedMelee)
-            {
                 StartCoroutine(PerformRangedMeleeAttack());
-            }
 
             return;
         }
 
-        if (currentAttackMode == AttackMode.CloseMelee)
-        {
-            if (canAttack)
-            {
-                StartCoroutine(PerformAttack());
-            }
-
-            return;
-        }
-
-        if (currentAttackMode == AttackMode.RangedMelee && canRangedMelee)
-        {
-            StartCoroutine(PerformRangedMeleeAttack());
-        }
+        if (canAttack)
+            StartCoroutine(PerformAttack());
     }
 
     /// <summary>
@@ -226,7 +224,7 @@ public class PlayerAttack : MonoBehaviour
         AttackHitbox attackHitbox = attackHitboxObject.GetComponent<AttackHitbox>();
         if (attackHitbox != null)
         {
-            attackHitbox.ConfigureOwner(transform, playerHealth, playerProjectileAttack, playerEnergy);
+            attackHitbox.ConfigureOwner(combat);
         }
 
         attackHitboxObject.SetActive(true);
@@ -248,26 +246,27 @@ public class PlayerAttack : MonoBehaviour
     /// </summary>
     private IEnumerator PerformRangedMeleeAttack()
     {
-        if (attackHitboxObject == null || mainCamera == null)
-            yield break;
+        GameObject stagingObject =
+            new GameObject("Ranged Hitbox Staging");
 
-        canRangedMelee = false;
-
-        Vector2 attackDirection = GetAimDirection(transform.position);
-        Vector2 spawnPosition = (Vector2)transform.position + attackDirection * rangedMeleeSpawnDistance;
+        stagingObject.SetActive(false);
 
         GameObject rangedHitboxObject = Instantiate(
             attackHitboxObject,
             spawnPosition,
-            GetRotationFromDirection(attackDirection)
+            GetRotationFromDirection(attackDirection),
+            stagingObject.transform
         );
 
-        rangedHitboxObject.transform.SetParent(null);
+        rangedHitboxObject.SetActive(false);
+        rangedHitboxObject.transform.SetParent(null, true);
+
+        Destroy(stagingObject);
 
         AttackHitbox attackHitbox = rangedHitboxObject.GetComponent<AttackHitbox>();
         if (attackHitbox != null)
         {
-            attackHitbox.ConfigureOwner(transform, playerHealth, playerProjectileAttack, playerEnergy);
+            attackHitbox.ConfigureOwner(combat);
         }
 
         RangedMeleeProjectile rangedProjectile = rangedHitboxObject.GetComponent<RangedMeleeProjectile>();
