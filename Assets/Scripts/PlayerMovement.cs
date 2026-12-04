@@ -60,16 +60,30 @@ public class PlayerMovement : MonoBehaviour
 
     private float horizontalInput;
     private bool jumpPressed, flyHeld, diveHeld, dashPressed;
-    private bool hasFlightAbility, hasDashAbility;
+    private bool hasFlightAbility;
+    private bool hasGlideAbility;
+    private bool hasDiveAbility;
+    private bool hasDashAbility;
+    private bool hasEnergyDashAbility;
+    private bool dashUsedEnergy;
     private int currentDashCharges;
     private int facingDirection = 1;
 
-    public float CurrentFlightTime => locomotion != null ? locomotion.CurrentFlightTime : 0f;
+    public float CurrentFlightTime =>
+    hasFlightAbility && locomotion != null
+        ? locomotion.CurrentFlightTime
+        : 0f;
+    public int CurrentDashCharges =>
+        hasDashAbility
+            ? Mathf.Clamp(currentDashCharges, 0, maxDashCharges)
+            : 0;
     public float MaxFlightTime => maxFlightTime;
-    public int CurrentDashCharges => currentDashCharges;
     public int MaxDashCharges => maxDashCharges;
     public bool HasFlightAbility => hasFlightAbility;
     public bool HasDashAbility => hasDashAbility;
+    public bool HasGlideAbility => hasGlideAbility;
+    public bool HasDiveAbility => hasDiveAbility;
+    public bool HasEnergyDashAbility => hasEnergyDashAbility;
     public int FacingDirection => facingDirection;
     public bool IsMovementDisabled => motion != null && motion.IsKnockback;
     public Vector2 LastGroundedPosition => locomotion != null
@@ -85,7 +99,13 @@ public class PlayerMovement : MonoBehaviour
         playerInput = GetComponent<PlayerInput>();
         controlLock = GetComponent<PlayerControlLock>();
         motion = new PlayerMotionOverride(this, rb);
-        locomotion = new PlayerLocomotion(rb, transform.position);
+        locomotion = new PlayerLocomotion(
+            rb,
+            transform.position,
+            maxFlightTime
+        );
+
+        currentDashCharges = Mathf.Max(0, maxDashCharges);
 
         if (bodyCollider == null)
             bodyCollider = GetComponent<Collider2D>();
@@ -133,8 +153,11 @@ public class PlayerMovement : MonoBehaviour
     public void ResetMomentum()
     {
         motion?.Cancel();
+        dashUsedEnergy = false;
+
         ResetLocomotionState();
     }
+
 
     private void ApplyCapabilityState(PlayerCapability available)
     {
@@ -144,39 +167,55 @@ public class PlayerMovement : MonoBehaviour
         bool dashAvailable =
             (available & PlayerCapability.Dash) != 0;
 
-        if (hasFlightAbility != flightAvailable)
+        bool glideAvailable =
+            flightAvailable &&
+            (available & PlayerCapability.Glide) != 0;
+
+        bool diveAvailable =
+            (available & PlayerCapability.Dive) != 0;
+
+        PlayerCapability energyDashRequirements =
+            PlayerCapability.Dash |
+            PlayerCapability.Energy |
+            PlayerCapability.EnergyDash;
+
+        bool energyDashAvailable =
+            (available & energyDashRequirements) ==
+            energyDashRequirements;
+
+        hasFlightAbility = flightAvailable;
+        hasGlideAbility = glideAvailable;
+        hasDiveAbility = diveAvailable;
+        hasDashAbility = dashAvailable;
+        hasEnergyDashAbility = energyDashAvailable;
+
+        if (!hasFlightAbility)
         {
-            hasFlightAbility = flightAvailable;
-
-            locomotion?.RefreshFlightAbility(
-                hasFlightAbility,
-                maxFlightTime
-            );
-
-            if (!hasFlightAbility)
-                flyHeld = false;
+            flyHeld = false;
+            locomotion?.StopFlight();
         }
 
-        if (hasDashAbility != dashAvailable)
+        if (!hasDiveAbility)
+            diveHeld = false;
+
+        if (!hasDashAbility)
+            dashPressed = false;
+
+        if (motion != null && motion.IsDashing)
         {
-            hasDashAbility = dashAvailable;
+            bool mustCancel =
+                !hasDashAbility ||
+                (dashUsedEnergy && !hasEnergyDashAbility);
 
-            currentDashCharges = hasDashAbility
-                ? maxDashCharges
-                : 0;
-
-            if (!hasDashAbility)
+            if (mustCancel)
             {
-                dashPressed = false;
-
-                if (motion != null && motion.IsDashing)
-                {
-                    motion.Cancel();
-                    locomotion?.SetHorizontalSpeed(0f);
-                }
+                motion.InterruptDash(dashCooldown);
+                locomotion?.SetHorizontalSpeed(0f);
+                dashUsedEnergy = false;
             }
         }
     }
+
     private void OnDestroy()
     {
         if (capabilities != null)
@@ -232,7 +271,11 @@ public class PlayerMovement : MonoBehaviour
 
     public void OnDive(InputAction.CallbackContext context)
     {
-        diveHeld = !InputLocked && !IsMovementDisabled && context.ReadValueAsButton();
+        diveHeld =
+            !InputLocked &&
+            !IsMovementDisabled &&
+            hasDiveAbility &&
+            context.ReadValueAsButton();
     }
 
     public void OnDash(InputAction.CallbackContext context)
@@ -270,12 +313,23 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        bool grounded = PlayerGroundProbe.IsGrounded(bodyCollider, GetProbeSettings());
-        bool landed = locomotion.ObserveGround(grounded, transform.position,
-            coyoteTimeDuration, Time.deltaTime, hasFlightAbility, maxFlightTime);
+        bool grounded = PlayerGroundProbe.IsGrounded(
+            bodyCollider,
+            GetProbeSettings()
+        );
 
-        if (landed && hasDashAbility)
-            currentDashCharges = maxDashCharges;
+        bool landed = locomotion.ObserveGround(
+            grounded,
+            transform.position,
+            coyoteTimeDuration,
+            Time.deltaTime,
+            maxFlightTime
+        );
+
+        if (landed)
+        {
+            currentDashCharges = Mathf.Max(0, maxDashCharges);
+        }
 
         if (IsMovementDisabled || InputLocked)
         {
@@ -291,31 +345,71 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+
     private void TryBeginDash()
     {
-        if (!hasDashAbility || !motion.CanDash || InputLocked)
+        if (!hasDashAbility ||
+            !motion.CanDash ||
+            InputLocked)
+        {
             return;
+        }
+
         if (mainCamera == null)
             mainCamera = Camera.main;
+
         if (mainCamera == null || Mouse.current == null)
             return;
 
-        Vector3 mouseScreenPosition = Mouse.current.position.ReadValue();
-        Vector3 mouseWorldPosition = mainCamera.ScreenToWorldPoint(mouseScreenPosition);
+        Vector3 mouseScreenPosition =
+            Mouse.current.position.ReadValue();
+
+        Vector3 mouseWorldPosition =
+            mainCamera.ScreenToWorldPoint(mouseScreenPosition);
+
         mouseWorldPosition.z = 0f;
-        Vector2 direction = (mouseWorldPosition - transform.position).normalized;
+
+        Vector2 direction =
+            (mouseWorldPosition - transform.position).normalized;
+
         if (direction.sqrMagnitude < 0.0001f)
             direction = Vector2.right;
 
-        if (currentDashCharges > 0)
-            currentDashCharges--;
-        else if (playerEnergy == null || !playerEnergy.TryConsumeCharge())
-            return;
+        if (CurrentDashCharges > 0)
+        {
+            currentDashCharges = CurrentDashCharges - 1;
+            dashUsedEnergy = false;
+        }
+        else
+        {
+            if (!hasEnergyDashAbility ||
+                playerEnergy == null ||
+                !playerEnergy.TryConsumeCharge())
+            {
+                return;
+            }
+
+            dashUsedEnergy = true;
+        }
 
         locomotion.SetHorizontalSpeed(0f);
-        motion.BeginDash(direction, dashSpeed, dashDuration, dashEndSpeed,
-            dashCooldown, locomotion.SetHorizontalSpeed);
+
+        motion.BeginDash(
+            direction,
+            dashSpeed,
+            dashDuration,
+            dashEndSpeed,
+            dashCooldown,
+            OnDashEnded
+        );
     }
+
+    private void OnDashEnded(float horizontalSpeed)
+    {
+        dashUsedEnergy = false;
+        locomotion.SetHorizontalSpeed(horizontalSpeed);
+    }
+
 
     private void FixedUpdate()
     {
@@ -327,8 +421,9 @@ public class PlayerMovement : MonoBehaviour
             horizontalInput,
             jumpPressed,
             flyHeld,
-            diveHeld,
+            diveHeld && hasDiveAbility,
             hasFlightAbility,
+            hasGlideAbility,
             Time.fixedDeltaTime
         );
 

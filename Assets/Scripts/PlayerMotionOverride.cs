@@ -36,21 +36,50 @@ public sealed class PlayerMotionOverride
             endSpeed, cooldown, onDashEnded));
     }
 
-    private IEnumerator DashRoutine(Vector2 direction, float duration,
-        float endSpeed, float cooldown, Action<float> onDashEnded)
+    public void InterruptDash(float cooldown)
+    {
+        if (!IsDashing)
+            return;
+
+        Cancel();
+
+        CurrentPhase = Phase.DashCooldown;
+
+        routine = host.StartCoroutine(
+            DashCooldownRoutine(cooldown)
+        );
+    }
+
+
+    private IEnumerator DashRoutine(
+        Vector2 direction,
+        float duration,
+        float endSpeed,
+        float cooldown,
+        Action<float> onDashEnded)
     {
         yield return new WaitForSeconds(duration);
 
         rb.gravityScale = normalGravityScale;
         rb.linearVelocity = direction * endSpeed;
+
         CurrentPhase = Phase.DashCooldown;
+
         onDashEnded?.Invoke(rb.linearVelocity.x);
 
-        yield return new WaitForSeconds(cooldown);
+        yield return DashCooldownRoutine(cooldown);
+    }
+
+    private IEnumerator DashCooldownRoutine(float cooldown)
+    {
+        yield return new WaitForSeconds(
+            Mathf.Max(0f, cooldown)
+        );
 
         CurrentPhase = Phase.None;
         routine = null;
     }
+
 
     public void BeginKnockback(Vector2 initialVelocity, float duration,
         float decay, Action onKnockbackEnded)

@@ -22,16 +22,31 @@ public sealed class PlayerLocomotion
     public float CurrentFlightTime { get; private set; }
     public Vector2 LastGroundedPosition { get; private set; }
 
-    public PlayerLocomotion(Rigidbody2D rb, Vector2 initialPosition)
+    public PlayerLocomotion(
+        Rigidbody2D rb,
+        Vector2 initialPosition,
+        float initialFlightTime)
     {
         this.rb = rb;
+
         LastGroundedPosition = initialPosition;
+
+        CurrentFlightTime = Mathf.Max(
+            0f,
+            initialFlightTime
+        );
     }
 
-    public bool ObserveGround(bool grounded, Vector2 position, float coyoteDuration,
-        float deltaTime, bool hasFlight, float maxFlightTime)
+
+    public bool ObserveGround(
+        bool grounded,
+        Vector2 position,
+        float coyoteDuration,
+        float deltaTime,
+        float maxFlightTime)
     {
         bool landed = grounded && !IsGrounded;
+
         IsGrounded = grounded;
 
         if (grounded)
@@ -46,16 +61,21 @@ public sealed class PlayerLocomotion
             coyoteTimeCounter -= deltaTime;
         }
 
-        if (landed && hasFlight)
-            CurrentFlightTime = maxFlightTime;
+        if (landed)
+        {
+            CurrentFlightTime = Mathf.Max(
+                0f,
+                maxFlightTime
+            );
+        }
+
         return landed;
     }
 
-    public void RefreshFlightAbility(bool unlocked, float maxFlightTime)
+
+    public void StopFlight()
     {
-        CurrentFlightTime = unlocked ? maxFlightTime : 0f;
-        if (!unlocked)
-            isInFlightMode = false;
+        isInFlightMode = false;
     }
 
     public void ResetState()
@@ -86,12 +106,34 @@ public sealed class PlayerLocomotion
         bool flyHeld,
         bool diveHeld,
         bool hasFlight,
+        bool hasGlide,
         float deltaTime)
     {
-        ApplyHorizontal(settings, horizontalInput, deltaTime);
-        ApplyJump(settings, jumpPressed, hasFlight && flyHeld);
-        ApplyFlight(settings, hasFlight, flyHeld, deltaTime);
-        ApplyGravityAndFallLimit(settings, hasFlight, flyHeld, diveHeld);
+        ApplyHorizontal(
+            settings,
+            horizontalInput,
+            deltaTime
+        );
+
+        ApplyJump(
+            settings,
+            jumpPressed,
+            hasFlight && flyHeld
+        );
+
+        ApplyFlight(
+            settings,
+            hasFlight,
+            flyHeld,
+            deltaTime
+        );
+
+        ApplyGravityAndFallLimit(
+            settings,
+            hasFlight && hasGlide,
+            flyHeld,
+            diveHeld
+        );
     }
 
     private void ApplyHorizontal(
@@ -158,40 +200,69 @@ public sealed class PlayerLocomotion
         }
     }
 
-    private bool IsGliding(bool hasFlight, bool flyHeld)
+    private bool IsGliding(bool hasGlide, bool flyHeld)
     {
-        return hasFlight && !IsGrounded && flyHeld && rb.linearVelocity.y < 0f
-            && CurrentFlightTime <= 0f;
+        return hasGlide &&
+            !IsGrounded &&
+            flyHeld &&
+            rb.linearVelocity.y < 0f &&
+            CurrentFlightTime <= 0f;
     }
 
-    private void ApplyGravityAndFallLimit(Settings settings, bool hasFlight, bool flyHeld,
+
+    private void ApplyGravityAndFallLimit(
+        Settings settings,
+        bool hasGlide,
+        bool flyHeld,
         bool diveHeld)
     {
         bool falling = rb.linearVelocity.y < 0f;
-        bool gliding = IsGliding(hasFlight, flyHeld);
+        bool gliding = IsGliding(hasGlide, flyHeld);
         bool diving = !IsGrounded && diveHeld && !flyHeld;
 
         if (wasGliding && !gliding)
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, settings.MaxFallSpeed);
+        {
+            rb.linearVelocity = new Vector2(
+                rb.linearVelocity.x,
+                settings.MaxFallSpeed
+            );
+        }
 
         if (gliding)
-            rb.gravityScale = 3f * settings.GlideGravityMultiplier;
+        {
+            rb.gravityScale =
+                3f * settings.GlideGravityMultiplier;
+        }
         else if (diving)
-            rb.gravityScale = 3f * settings.DiveGravityMultiplier;
+        {
+            rb.gravityScale =
+                3f * settings.DiveGravityMultiplier;
+        }
         else if (falling)
+        {
             rb.gravityScale = 2f;
+        }
         else
+        {
             rb.gravityScale = 3f;
+        }
 
         wasGliding = gliding;
 
         float limit = settings.MaxFallSpeed;
-        if (IsGliding(hasFlight, flyHeld))
+
+        if (IsGliding(hasGlide, flyHeld))
             limit *= settings.GlideFallSpeedMultiplier;
         else if (diving)
             limit *= settings.DiveFallSpeedMultiplier;
 
         if (rb.linearVelocity.y < limit)
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, limit);
+        {
+            rb.linearVelocity = new Vector2(
+                rb.linearVelocity.x,
+                limit
+            );
+        }
     }
+
 }
