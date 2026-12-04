@@ -31,7 +31,7 @@ public class PlayerProjectileAttack : MonoBehaviour
 
     // Tracks the currently running cooldown coroutine so it can be interrupted or refreshed.
     private Coroutine cooldownCoroutine;
-
+    private PlayerBerserkAbility berserkAbility;
     private PlayerEnergy playerEnergy;
 
     // Public read-only access for UI or other gameplay systems.
@@ -44,6 +44,7 @@ public class PlayerProjectileAttack : MonoBehaviour
     {
         mainCamera = UnityEngine.Camera.main;
         playerEnergy = GetComponent<PlayerEnergy>();
+        berserkAbility = GetComponent<PlayerBerserkAbility>();
     }
 
     /// <summary>
@@ -93,7 +94,7 @@ public class PlayerProjectileAttack : MonoBehaviour
         if (!canFireProjectile)
             return false;
 
-        if (playerEnergy != null && playerEnergy.IsBerserkActive)
+        if (berserkAbility != null && berserkAbility.IsActive)
             return false;
 
         return true;

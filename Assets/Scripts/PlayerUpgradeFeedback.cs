@@ -1,15 +1,7 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
-/// <summary>
-/// Handles player feedback when collecting an important upgrade.
-/// 
-/// Behavior:
-/// - briefly freezes the player,
-/// - flashes green several times,
-/// - restores control afterward.
-/// </summary>
+[RequireComponent(typeof(PlayerSpriteTint), typeof(PlayerControlLock))]
 public class PlayerUpgradeFeedback : MonoBehaviour
 {
     [Header("Upgrade Feedback")]
@@ -18,48 +10,43 @@ public class PlayerUpgradeFeedback : MonoBehaviour
     public int flashCount = 3;
     public float flashInterval = 0.12f;
 
-    private SpriteRenderer spriteRenderer;
-    private Color originalColor;
+    private PlayerSpriteTint tint;
+    private PlayerControlLock controlLock;
     private bool isPlayingFeedback;
+    private Coroutine routine;
 
     private void Awake()
     {
-        spriteRenderer = GetComponent<SpriteRenderer>();
-
-        if (spriteRenderer != null)
-        {
-            originalColor = spriteRenderer.color;
-        }
+        tint = GetComponent<PlayerSpriteTint>();
+        controlLock = GetComponent<PlayerControlLock>();
     }
 
     public void PlayUpgradeFeedback()
     {
-        if (isPlayingFeedback)
+        if (!isActiveAndEnabled || isPlayingFeedback || controlLock == null)
             return;
-
-        StartCoroutine(UpgradeFeedbackRoutine());
+        isPlayingFeedback = true;
+        controlLock.Acquire(PlayerControlLock.Reason.UpgradeFeedback);
+        routine = StartCoroutine(UpgradeFeedbackRoutine());
+        if (!isPlayingFeedback)
+            routine = null;
     }
 
     private IEnumerator UpgradeFeedbackRoutine()
     {
-        isPlayingFeedback = true;
-
-        FreezePlayer();
-
         float elapsed = 0f;
         int flashesCompleted = 0;
+        float interval = Mathf.Max(0.01f, flashInterval);
 
         while (elapsed < freezeDuration)
         {
-            if (spriteRenderer != null && flashesCompleted < flashCount)
+            if (tint != null && flashesCompleted < flashCount)
             {
-                spriteRenderer.color = flashColor;
-                yield return new WaitForSeconds(flashInterval);
-
-                spriteRenderer.color = originalColor;
-                yield return new WaitForSeconds(flashInterval);
-
-                elapsed += flashInterval * 2f;
+                tint.SetUpgrade(flashColor);
+                yield return new WaitForSeconds(interval);
+                tint.SetUpgrade(null);
+                yield return new WaitForSeconds(interval);
+                elapsed += interval * 2f;
                 flashesCompleted++;
             }
             else
@@ -68,84 +55,25 @@ public class PlayerUpgradeFeedback : MonoBehaviour
                 yield return null;
             }
         }
+        FinishFeedback();
+    }
 
-        if (spriteRenderer != null)
-        {
-            spriteRenderer.color = originalColor;
-        }
-
-        UnfreezePlayer();
-
+    private void FinishFeedback()
+    {
+        routine = null;
+        if (!isPlayingFeedback)
+            return;
         isPlayingFeedback = false;
+        if (tint != null)
+            tint.SetUpgrade(null);
+        if (controlLock != null)
+            controlLock.Release(PlayerControlLock.Reason.UpgradeFeedback);
     }
 
-    private void FreezePlayer()
+    private void OnDisable()
     {
-        Rigidbody2D rb = GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-            rb.simulated = false;
-        }
-
-        PlayerInput playerInput = GetComponent<PlayerInput>();
-        if (playerInput != null)
-        {
-            playerInput.enabled = false;
-        }
-
-        PlayerMovement movement = GetComponent<PlayerMovement>();
-        if (movement != null)
-        {
-            movement.enabled = false;
-        }
-
-        PlayerAttack attack = GetComponent<PlayerAttack>();
-        if (attack != null)
-        {
-            attack.enabled = false;
-        }
-
-        PlayerProjectileAttack projectileAttack = GetComponent<PlayerProjectileAttack>();
-        if (projectileAttack != null)
-        {
-            projectileAttack.enabled = false;
-        }
-    }
-
-    private void UnfreezePlayer()
-    {
-        Rigidbody2D rb = GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.simulated = true;
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-        }
-
-        PlayerInput playerInput = GetComponent<PlayerInput>();
-        if (playerInput != null)
-        {
-            playerInput.enabled = true;
-        }
-
-        PlayerMovement movement = GetComponent<PlayerMovement>();
-        if (movement != null)
-        {
-            movement.enabled = true;
-        }
-
-        PlayerAttack attack = GetComponent<PlayerAttack>();
-        if (attack != null)
-        {
-            attack.enabled = true;
-        }
-
-        PlayerProjectileAttack projectileAttack = GetComponent<PlayerProjectileAttack>();
-        if (projectileAttack != null)
-        {
-            projectileAttack.enabled = true;
-        }
+        if (routine != null)
+            StopCoroutine(routine);
+        FinishFeedback();
     }
 }

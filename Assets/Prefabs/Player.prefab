@@ -198,6 +198,9 @@ GameObject:
   - component: {fileID: -1265555031157248700}
   - component: {fileID: 5908522845479179198}
   - component: {fileID: -6204427946646956773}
+  - component: {fileID: 5315897946502692765}
+  - component: {fileID: 3519039941351092406}
+  - component: {fileID: -1257980162341698478}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -493,8 +496,8 @@ MonoBehaviour:
     m_ActionName: 'Gameplay/Jump[/Keyboard/space]'
   - m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 5908522845479179198}
-        m_TargetAssemblyTypeName: PlayerEnergy, Assembly-CSharp
+      - m_Target: {fileID: 3519039941351092406}
+        m_TargetAssemblyTypeName: PlayerHealingAbility, Assembly-CSharp
         m_MethodName: OnHeal
         m_Mode: 0
         m_Arguments:
@@ -509,8 +512,8 @@ MonoBehaviour:
     m_ActionName: 'Gameplay/Heal[/Keyboard/e]'
   - m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 5908522845479179198}
-        m_TargetAssemblyTypeName: PlayerEnergy, Assembly-CSharp
+      - m_Target: {fileID: -1257980162341698478}
+        m_TargetAssemblyTypeName: PlayerBerserkAbility, Assembly-CSharp
         m_MethodName: OnBoostAttack
         m_Mode: 0
         m_Arguments:
@@ -688,11 +691,6 @@ MonoBehaviour:
   meleeHitEnergy: 5
   projectileHitEnergy: 3
   markedComboBonusEnergy: 3
-  healAmountPerTick: 1
-  healTickInterval: 0.2
-  healDuration: 10
-  berserkDuration: 5
-  berserkColor: {r: 1, g: 0, b: 0, a: 1}
 --- !u!114 &-6204427946646956773
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -705,3 +703,44 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1670906db8f96f4a89d96beea630ed2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerControlLock
+--- !u!114 &5315897946502692765
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3726930671731581257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a2f6a7495124284c8b1656324e19f2a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSpriteTint
+--- !u!114 &3519039941351092406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3726930671731581257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a68e937f30a352b4497aae36d77c17d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealingAbility
+  healAmountPerTick: 1
+  healTickInterval: 0.2
+  healDuration: 10
+--- !u!114 &-1257980162341698478
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3726930671731581257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3752ce4c27e904893be06cc78d7433, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerBerserkAbility
+  berserkDuration: 5
+  berserkColor: {r: 1, g: 0, b: 0, a: 1}

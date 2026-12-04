@@ -28,6 +28,8 @@ public class PlayerHealth : MonoBehaviour
     public int MaxHealth => maxHealth;
     public bool IsDead => isDead;
 
+    public event System.Action Died;
+
     private PlayerDamageFlash damageFlash;
     private PlayerMovement playerMovement;
 
@@ -82,6 +84,7 @@ public class PlayerHealth : MonoBehaviour
         if (currentHealth <= 0)
         {
             isDead = true;
+            Died?.Invoke();
 
             if (RespawnManager.Instance != null)
             {

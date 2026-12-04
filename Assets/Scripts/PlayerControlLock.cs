@@ -13,7 +13,8 @@ public class PlayerControlLock : MonoBehaviour
         Pause = 1 << 0,
         HazardRecovery = 1 << 1,
         SceneTransition = 1 << 2,
-        Respawn = 1 << 3
+        Respawn = 1 << 3,
+        UpgradeFeedback = 1 << 4
     }
 
     private Reason activeLocks = Reason.None;

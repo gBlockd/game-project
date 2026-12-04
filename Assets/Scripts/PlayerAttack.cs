@@ -52,6 +52,7 @@ public class PlayerAttack : MonoBehaviour
     private PlayerHealth playerHealth;
     private PlayerProjectileAttack playerProjectileAttack;
     private PlayerEnergy playerEnergy;
+    private PlayerBerserkAbility berserkAbility;
 
     /// <summary>
     /// Caches references used by melee and ranged melee attacks.
@@ -62,6 +63,7 @@ public class PlayerAttack : MonoBehaviour
         playerHealth = GetComponent<PlayerHealth>();
         playerProjectileAttack = GetComponent<PlayerProjectileAttack>();
         playerEnergy = GetComponent<PlayerEnergy>();
+        berserkAbility = GetComponent<PlayerBerserkAbility>();
     }
 
     private void OnEnable()
@@ -170,7 +172,7 @@ public class PlayerAttack : MonoBehaviour
 
     private void TryPerformCurrentAttackMode()
     {
-        if (playerEnergy != null && playerEnergy.IsBerserkActive)
+        if (berserkAbility != null && berserkAbility.IsActive)
         {
             if (canRangedMelee)
             {
