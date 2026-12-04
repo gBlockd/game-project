@@ -1,6 +1,8 @@
 using System.Collections;
 using UnityEngine;
 
+/// Tutorial miniboss rematch for later in the game
+
 public class PairedProjectileChargerEnemy : MonoBehaviour
 {
     [Header("Encounter Setup")]
