@@ -6,6 +6,7 @@ using UnityEngine;
 /// Flying enemy with two attack patterns.
 /// This enemy does not receive knockback.
 /// Contact damage should only be active while dashing.
+/// Tutorial miniboss.
 /// </summary>
 public class ProjectileChargerEnemy :
     MonoBehaviour, IContactDamagePolicy

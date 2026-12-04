@@ -133,19 +133,31 @@ public class AttackHitbox : MonoBehaviour
         buttonsHit.Add(button);
     }
 
+
+
     private void TryDamageEnemy(Collider2D other)
     {
         EnemyHealth enemy = other.GetComponent<EnemyHealth>();
 
-        if (enemy == null || !enemy.CanTakeDamage)
+        if (enemy == null || enemiesHit.Contains(enemy))
             return;
 
-        if (enemiesHit.Contains(enemy))
+        EnemyMark enemyMark = other.GetComponent<EnemyMark>();
+
+        bool markedCombo = enemyMark != null && enemyMark.IsMarked;
+
+        int totalDamage = damage;
+
+        if (markedCombo)
+        {
+            totalDamage += markedBonusDamage;
+        }
+
+        if (!enemy.TryTakeDamage(totalDamage))
             return;
 
-        Vector2 playerPosition = GetOwnerPosition();
+        enemiesHit.Add(enemy);
 
-        // Knockback only applies to surviving enemies.
         if (!enemy.IsDead)
         {
             IEnemyKnockback knockback =
@@ -157,19 +169,16 @@ public class AttackHitbox : MonoBehaviour
             }
         }
 
-        enemy.TakeDamage(damage);
-        enemiesHit.Add(enemy);
-
         PlayerEnergy playerEnergy = GetOwnerEnergy();
+
         if (playerEnergy != null)
         {
             playerEnergy.AddEnergy(playerEnergy.meleeHitEnergy);
         }
 
-        EnemyMark enemyMark = other.GetComponent<EnemyMark>();
-        if (enemyMark != null && enemyMark.ConsumeMark())
+        if (markedCombo)
         {
-            enemy.TakeDamage(markedBonusDamage);
+            enemyMark.ConsumeMark();
 
             if (playerProjectileAttack != null)
             {
@@ -178,10 +187,14 @@ public class AttackHitbox : MonoBehaviour
 
             if (playerEnergy != null)
             {
-                playerEnergy.AddEnergy(playerEnergy.markedComboBonusEnergy);
+                playerEnergy.AddEnergy(
+                    playerEnergy.markedComboBonusEnergy
+                );
             }
         }
     }
+
+
 
     private PlayerHealth GetOwnerHealth()
     {
