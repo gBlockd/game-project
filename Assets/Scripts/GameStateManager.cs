@@ -1,7 +1,5 @@
 using System;
-using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 
 public class GameStateManager : MonoBehaviour
@@ -24,7 +22,6 @@ public class GameStateManager : MonoBehaviour
     private readonly RunLifeState life = new RunLifeState();
 
     private int activeSaveSlotIndex = -1;
-    private bool shouldApplySavedSpawnOnNextSceneLoad;
     public int currentHealth => life.CurrentHealth;
     public int maxHealth => progression.MaxHealth;
 
@@ -59,14 +56,12 @@ public class GameStateManager : MonoBehaviour
         Instance = this;
         transform.SetParent(null);
         DontDestroyOnLoad(gameObject);
-        SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
     private void OnDestroy()
     {
         if (Instance != this)
             return;
-        SceneManager.sceneLoaded -= OnSceneLoaded;
         Instance = null;
     }
 
@@ -99,7 +94,6 @@ public class GameStateManager : MonoBehaviour
         progression.Apply(data);
         life.Reset(progression.MaxHealth);
         activeSaveSlotIndex = data.slotIndex;
-        shouldApplySavedSpawnOnNextSceneLoad = false;
     }
 
     public bool DeleteSaveSlot(int slotIndex)
@@ -111,7 +105,6 @@ public class GameStateManager : MonoBehaviour
         {
             string fallback = progression.StartSceneName;
             activeSaveSlotIndex = -1;
-            shouldApplySavedSpawnOnNextSceneLoad = false;
             progression.Reset(startingMaxHealth, fallback);
             life.Reset(progression.MaxHealth);
         }
@@ -171,66 +164,8 @@ public class GameStateManager : MonoBehaviour
         return progression.GetSpawnScene(fallbackStartSceneName);
     }
 
-    public void ApplySavedSpawnAfterNextSceneLoad()
+    public bool TryGetSavedSpawnPosition(string sceneName, out Vector3 position)
     {
-        shouldApplySavedSpawnOnNextSceneLoad = true;
-    }
-
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-    {
-        if (!shouldApplySavedSpawnOnNextSceneLoad)
-            return;
-        shouldApplySavedSpawnOnNextSceneLoad = false;
-        StartCoroutine(ApplySavedSpawnAfterSceneLoad(scene));
-    }
-
-    private IEnumerator ApplySavedSpawnAfterSceneLoad(Scene scene)
-    {
-        yield return null;
-
-        PlayerHealth player = FindAnyObjectByType<PlayerHealth>();
-        if (player == null)
-            yield break;
-
-        bool hasSpawnPosition = progression.TryGetSpawnPosition(scene.name, out Vector3 spawnPosition);
-        if (!hasSpawnPosition)
-        {
-            SpawnPoint defaultSpawnPoint = FindAnyObjectByType<SpawnPoint>();
-            if (defaultSpawnPoint != null)
-            {
-                spawnPosition = defaultSpawnPoint.transform.position;
-                hasSpawnPosition = true;
-            }
-        }
-        if (!hasSpawnPosition)
-            yield break;
-
-        player.transform.position = spawnPosition;
-        ResetPlayerMotion(player.gameObject);
-        RestorePlayerVitals(player);
-    }
-
-    private void ResetPlayerMotion(GameObject playerObject)
-    {
-        Rigidbody2D rb = playerObject.GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-        }
-        PlayerMovement movement = playerObject.GetComponent<PlayerMovement>();
-        if (movement != null)
-        {
-            movement.ResetMomentum();
-            movement.RefreshUnlockedAbilityState();
-        }
-    }
-
-    private void RestorePlayerVitals(PlayerHealth player)
-    {
-        player.ResetToFullHealth();
-        PlayerEnergy playerEnergy = player.GetComponent<PlayerEnergy>();
-        if (playerEnergy != null)
-            playerEnergy.FillEnergyToMax();
+        return progression.TryGetSpawnPosition(sceneName, out position);
     }
 }

@@ -27,10 +27,11 @@ public class PlayerHazardRecovery : MonoBehaviour
         currentRecoveryPosition = transform.position;
     }
 
-    /// <summary>
-    /// Sets the current recovery position using a matching
-    /// HazardRecoveryPoint ID.
-    /// </summary>
+    public void SetRecoveryPosition(Vector2 position)
+    {
+        currentRecoveryPosition = position;
+    }
+
     public void SetRecoveryPointById(string recoveryPointId)
     {
         if (string.IsNullOrWhiteSpace(recoveryPointId))
@@ -62,6 +63,9 @@ public class PlayerHazardRecovery : MonoBehaviour
             return;
 
         if (playerHealth == null || playerHealth.IsDead)
+            return;
+
+        if (controlLock != null && controlLock.IsFrozen)
             return;
 
         StartCoroutine(HazardRecoveryRoutine(damage));

@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class MainMenuController : MonoBehaviour
 {
@@ -32,87 +31,41 @@ public class MainMenuController : MonoBehaviour
         optionsPanel.SetActive(true);
     }
 
-    public void StartSaveSlot1()
-    {
-        StartSaveSlot(1);
-    }
+    public void StartSaveSlot1() => StartSaveSlot(1);
+    public void StartSaveSlot2() => StartSaveSlot(2);
+    public void StartSaveSlot3() => StartSaveSlot(3);
+    public void StartFreshSaveSlot1() => StartFreshSaveSlot(1);
+    public void StartFreshSaveSlot2() => StartFreshSaveSlot(2);
+    public void StartFreshSaveSlot3() => StartFreshSaveSlot(3);
+    public void ClearSaveSlot1() => ClearSaveSlot(1);
+    public void ClearSaveSlot2() => ClearSaveSlot(2);
+    public void ClearSaveSlot3() => ClearSaveSlot(3);
 
-    public void StartSaveSlot2()
-    {
-        StartSaveSlot(2);
-    }
-
-    public void StartSaveSlot3()
-    {
-        StartSaveSlot(3);
-    }
-
-    public void StartFreshSaveSlot1()
-    {
-        StartFreshSaveSlot(1);
-    }
-
-    public void StartFreshSaveSlot2()
-    {
-        StartFreshSaveSlot(2);
-    }
-
-    public void StartFreshSaveSlot3()
-    {
-        StartFreshSaveSlot(3);
-    }
-
-    public void ClearSaveSlot1()
-    {
-        ClearSaveSlot(1);
-    }
-
-    public void ClearSaveSlot2()
-    {
-        ClearSaveSlot(2);
-    }
-
-    public void ClearSaveSlot3()
-    {
-        ClearSaveSlot(3);
-    }
-
-    /// <summary>
-    /// Loads an existing save slot, or creates a new save file if the slot is empty.
-    /// </summary>
     public void StartSaveSlot(int slotIndex)
     {
-        if (!HasFirstGameplayScene())
+        if (!CanStartSlot(slotIndex, out SceneTransitionManager flow))
             return;
-
-        GameStateManager gameStateManager = GetOrCreateGameStateManager();
-        gameStateManager.LoadOrCreateSaveSlot(slotIndex, firstGameplaySceneName);
-        gameStateManager.ApplySavedSpawnAfterNextSceneLoad();
-
-        string sceneToLoad = gameStateManager.GetSceneNameForCurrentSave(firstGameplaySceneName);
-        SceneManager.LoadScene(sceneToLoad);
+        flow.TryStartSavedGame(slotIndex, firstGameplaySceneName);
     }
 
-    /// <summary>
-    /// Deletes the selected slot first, then starts that slot as a brand-new run.
-    /// </summary>
     public void StartFreshSaveSlot(int slotIndex)
     {
-        if (!HasFirstGameplayScene())
+        if (!CanStartSlot(slotIndex, out SceneTransitionManager flow))
             return;
-
-        if (!DeleteSaveSlotData(slotIndex))
+        if (!GameStateManager.Instance.DeleteSaveSlot(slotIndex))
             return;
-
-        StartSaveSlot(slotIndex);
+        flow.TryStartSavedGame(slotIndex, firstGameplaySceneName);
     }
 
-    /// <summary>
-    /// Deletes the selected slot without leaving the save-slot menu.
-    /// </summary>
     public void ClearSaveSlot(int slotIndex)
     {
-        DeleteSaveSlotData(slotIndex);
+        if (slotIndex <= 0 ||
+            (SceneTransitionManager.Instance != null && SceneTransitionManager.Instance.IsTransitioning))
+            return;
+        if (GameStateManager.Instance != null)
+            GameStateManager.Instance.DeleteSaveSlot(slotIndex);
+        else
+            SaveSystem.TryDeleteSlot(slotIndex);
     }
 
     public void QuitGame()
@@ -120,33 +73,23 @@ public class MainMenuController : MonoBehaviour
         Application.Quit();
     }
 
-    private bool HasFirstGameplayScene()
+    private bool CanStartSlot(int slotIndex, out SceneTransitionManager flow)
     {
-        if (!string.IsNullOrWhiteSpace(firstGameplaySceneName))
-            return true;
-
-        Debug.LogWarning("First Gameplay Scene Name must be set on MainMenuController before loading a save slot.");
-        return false;
-    }
-
-    private bool DeleteSaveSlotData(int slotIndex)
-    {
-        if (GameStateManager.Instance != null)
+        flow = SceneTransitionManager.Instance;
+        if (slotIndex <= 0)
+            return false;
+        if (flow == null || GameStateManager.Instance == null)
         {
-            return GameStateManager.Instance.DeleteSaveSlot(slotIndex);
+            Debug.LogError("The GameManager prefab must provide both scene flow and game state.", this);
+            return false;
         }
-
-        return SaveSystem.TryDeleteSlot(slotIndex);
-    }
-
-    private GameStateManager GetOrCreateGameStateManager()
-    {
-        if (GameStateManager.Instance != null)
+        if (flow.IsTransitioning)
+            return false;
+        if (!SceneTransitionManager.CanLoadScene(firstGameplaySceneName))
         {
-            return GameStateManager.Instance;
+            Debug.LogWarning("First Gameplay Scene Name must identify a loadable scene.", this);
+            return false;
         }
-
-        GameObject managerObject = new GameObject("GameStateManager");
-        return managerObject.AddComponent<GameStateManager>();
+        return true;
     }
 }

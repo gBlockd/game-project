@@ -1,13 +1,5 @@
-using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Handles player death, stage reset, fade-to-black, and respawn.
-/// 
-/// Persistent world state such as checkpoints, activated buttons,
-/// and killed enemies is stored in GameStateManager.
-/// </summary>
 public class RespawnManager : MonoBehaviour
 {
     public static RespawnManager Instance { get; private set; }
@@ -15,11 +7,8 @@ public class RespawnManager : MonoBehaviour
     [Header("Respawn Timing")]
     public float deathFreezeDuration = 1f;
     public float blackScreenDuration = 2f;
-
     [Header("References")]
     public ScreenFader screenFader;
-
-    private bool isRespawning;
 
     private void Awake()
     {
@@ -28,127 +17,28 @@ public class RespawnManager : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-
         Instance = this;
         transform.SetParent(null);
         DontDestroyOnLoad(gameObject);
     }
 
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
     public void HandlePlayerDeath(PlayerHealth deadPlayer)
     {
-        if (isRespawning || deadPlayer == null)
+        if (deadPlayer == null)
             return;
-
-        StartCoroutine(RespawnRoutine(deadPlayer));
-    }
-
-    private IEnumerator RespawnRoutine(PlayerHealth deadPlayer)
-    {
-        isRespawning = true;
-
-        FreezePlayer(deadPlayer.gameObject);
-        yield return new WaitForSeconds(deathFreezeDuration);
-
-        SetPlayerVisible(deadPlayer.gameObject, false);
-
-        if (screenFader != null)
+        SceneTransitionManager flow = SceneTransitionManager.Instance;
+        if (flow == null)
         {
-            yield return screenFader.FadeToBlack();
+            Debug.LogError("SceneTransitionManager is missing; cannot respawn.", this);
+            return;
         }
-
-        // Enemies should only stay dead until the player dies.
-        if (GameStateManager.Instance != null)
-        {
-            GameStateManager.Instance.ClearKilledEnemies();
-        }
-
-        string targetSceneName = SceneManager.GetActiveScene().name;
-
-        if (GameStateManager.Instance != null)
-        {
-            if (GameStateManager.Instance.HasCheckpoint)
-            {
-                targetSceneName = GameStateManager.Instance.CheckpointSceneName;
-            }
-            else if (GameStateManager.Instance.HasInitialSpawn)
-            {
-                targetSceneName = GameStateManager.Instance.InitialSpawnSceneName;
-            }
-        }
-
-        SceneManager.LoadScene(targetSceneName);
-        yield return null;
-
-        PlayerHealth newPlayer = FindAnyObjectByType<PlayerHealth>();
-        SpawnPoint defaultSpawnPoint = FindAnyObjectByType<SpawnPoint>();
-
-        if (newPlayer != null)
-        {
-            FreezePlayer(newPlayer.gameObject);
-            SetPlayerVisible(newPlayer.gameObject, false);
-
-            if (GameStateManager.Instance != null && GameStateManager.Instance.HasCheckpoint)
-            {
-                newPlayer.transform.position = GameStateManager.Instance.CheckpointPosition;
-            }
-            else if (GameStateManager.Instance != null && GameStateManager.Instance.HasInitialSpawn)
-            {
-                newPlayer.transform.position = GameStateManager.Instance.InitialSpawnPosition;
-            }
-            else if (defaultSpawnPoint != null)
-            {
-                newPlayer.transform.position = defaultSpawnPoint.transform.position;
-            }
-
-            RestorePlayerVitals(newPlayer);
-        }
-
-        yield return new WaitForSeconds(blackScreenDuration);
-
-        if (newPlayer != null)
-        {
-            SetPlayerVisible(newPlayer.gameObject, true);
-            UnfreezePlayer(newPlayer.gameObject);
-        }
-
-        if (screenFader != null)
-        {
-            yield return screenFader.FadeFromBlack();
-        }
-
-        isRespawning = false;
-    }
-
-    private void FreezePlayer(GameObject playerObject)
-    {
-        playerObject.GetComponent<PlayerControlLock>()
-            .Acquire(PlayerControlLock.Reason.Respawn);
-    }
-
-    private void UnfreezePlayer(GameObject playerObject)
-    {
-        playerObject.GetComponent<PlayerControlLock>()
-            .Release(PlayerControlLock.Reason.Respawn);
-    }
-
-    private void SetPlayerVisible(GameObject playerObject, bool visible)
-    {
-        SpriteRenderer[] renderers = playerObject.GetComponentsInChildren<SpriteRenderer>(true);
-
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            renderers[i].enabled = visible;
-        }
-    }
-
-    private void RestorePlayerVitals(PlayerHealth player)
-    {
-        player.ResetToFullHealth();
-
-        PlayerEnergy playerEnergy = player.GetComponent<PlayerEnergy>();
-        if (playerEnergy != null)
-        {
-            playerEnergy.FillEnergyToMax();
-        }
+        flow.RequestRespawn(deadPlayer, deathFreezeDuration,
+            blackScreenDuration, screenFader);
     }
 }

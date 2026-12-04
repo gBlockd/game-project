@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 public class PauseMenuController : MonoBehaviour
 {
@@ -83,8 +82,12 @@ public class PauseMenuController : MonoBehaviour
 
     public void PauseGame()
     {
-        if (isPaused)
+        if (isPaused ||
+            (SceneTransitionManager.Instance != null &&
+            SceneTransitionManager.Instance.IsTransitioning))
+        {
             return;
+        }
 
         isPaused = true;
         previousTimeScale = Time.timeScale;
@@ -152,13 +155,22 @@ public class PauseMenuController : MonoBehaviour
         SelectButton(firstOptionsButton);
     }
 
+
     public void ExitToMainMenu()
     {
-        if (string.IsNullOrWhiteSpace(mainMenuSceneName))
+        SceneTransitionManager flow =
+            SceneTransitionManager.Instance;
+
+        if (flow == null)
         {
-            Debug.LogWarning("Main Menu Scene Name must be set before exiting from the pause menu.");
+            Debug.LogError(
+                "SceneTransitionManager is missing."
+            );
             return;
         }
+
+        if (!flow.TryReturnToMenu(mainMenuSceneName))
+            return;
 
         HidePauseMenuImmediate();
         RestoreGameplayInput();
@@ -168,9 +180,8 @@ public class PauseMenuController : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         isPaused = false;
-
-        SceneManager.LoadScene(mainMenuSceneName);
     }
+
 
     private void OnDestroy()
     {

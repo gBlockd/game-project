@@ -1,33 +1,35 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Handles room-to-room scene transitions by remembering which entrance
-/// the player should use when the next scene loads.
-/// 
-/// Transition flow:
-/// - fade to black,
-/// - hold on black,
-/// - load the destination scene,
-/// - move the player to the requested entrance,
-/// - fade back to gameplay.
-/// </summary>
 public class SceneTransitionManager : MonoBehaviour
 {
     public static SceneTransitionManager Instance { get; private set; }
 
     [Header("Transition Timing")]
     public float blackScreenDuration = 1f;
-
     [Header("References")]
     public ScreenFader screenFader;
 
-    private string pendingEntranceId;
-    private bool hasPendingEntrance;
-    private bool isTransitioning;
+    private enum LoadKind { Room, SavedGame, Respawn, Menu }
 
-    public bool IsTransitioning => isTransitioning;
+    private sealed class Request
+    {
+        public LoadKind Kind;
+        public string SceneName, EntranceId;
+        public PlayerHealth Source;
+        public ScreenFader Fader;
+        public float DeathDelay, BlackDelay;
+    }
+
+    private Request active;
+    private Request pendingRespawn;
+    private bool awaitingScene;
+    private PlayerHealth arrivingPlayer;
+
+    public bool IsTransitioning => active != null;
+    public bool IsRespawning => active?.Kind == LoadKind.Respawn || pendingRespawn != null;
 
     private void Awake()
     {
@@ -36,134 +38,380 @@ public class SceneTransitionManager : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-
         Instance = this;
         transform.SetParent(null);
         DontDestroyOnLoad(gameObject);
-
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
     private void OnDestroy()
     {
-        if (Instance == this)
-        {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-        }
+        if (Instance != this)
+            return;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        Instance = null;
+    }
+
+    public static bool CanLoadScene(string sceneName)
+    {
+        return !string.IsNullOrWhiteSpace(sceneName) &&
+            Application.CanStreamedLevelBeLoaded(sceneName);
     }
 
     public void TransitionToScene(string sceneName, string entranceId)
     {
-        if (isTransitioning)
+        if (IsTransitioning)
+            return;
+        if (!CanLoadScene(sceneName))
+        {
+            Debug.LogError($"Cannot load room '{sceneName}'.", this);
+            return;
+        }
+        PlayerHealth player = FindInScene<PlayerHealth>(SceneManager.GetActiveScene());
+        if (player == null || player.IsDead)
+            return;
+        PlayerControlLock control = player.GetComponent<PlayerControlLock>();
+        if (control != null && control.IsFrozen)
             return;
 
-        if (string.IsNullOrWhiteSpace(sceneName))
-            return;
-
-        StartCoroutine(TransitionRoutine(sceneName, entranceId));
+        TryBegin(new Request
+        {
+            Kind = LoadKind.Room,
+            SceneName = sceneName,
+            EntranceId = entranceId,
+            Source = player,
+            Fader = screenFader,
+            BlackDelay = blackScreenDuration
+        });
     }
 
-    private IEnumerator TransitionRoutine(string sceneName, string entranceId)
+    public bool TryStartSavedGame(int slotIndex, string fallbackScene)
     {
-        isTransitioning = true;
-
-        pendingEntranceId = entranceId;
-        hasPendingEntrance = true;
-
-        PlayerHealth player = FindAnyObjectByType<PlayerHealth>();
-        if (player != null)
+        if (IsTransitioning || slotIndex <= 0 || !CanLoadScene(fallbackScene))
+            return false;
+        GameStateManager state = GameStateManager.Instance;
+        if (state == null)
         {
-            FreezePlayer(player.gameObject);
+            Debug.LogError("GameStateManager is missing.", this);
+            return false;
         }
 
-        if (screenFader != null)
+        state.LoadOrCreateSaveSlot(slotIndex, fallbackScene);
+        string destination = state.GetSceneNameForCurrentSave(fallbackScene);
+        if (!CanLoadScene(destination))
         {
-            yield return screenFader.FadeToBlack();
+            Debug.LogError($"Saved destination '{destination}' is not loadable.", this);
+            return false;
+        }
+        return TryBegin(new Request { Kind = LoadKind.SavedGame, SceneName = destination });
+    }
+
+    public bool TryReturnToMenu(string sceneName)
+    {
+        if (IsTransitioning || !CanLoadScene(sceneName))
+            return false;
+        return TryBegin(new Request
+        {
+            Kind = LoadKind.Menu,
+            SceneName = sceneName,
+            Source = FindInScene<PlayerHealth>(SceneManager.GetActiveScene())
+        });
+    }
+
+    public void RequestRespawn(PlayerHealth deadPlayer, float deathDelay,
+        float blackDelay, ScreenFader fader)
+    {
+        if (deadPlayer == null || active?.Kind == LoadKind.Menu)
+            return;
+        if (active?.Kind == LoadKind.Respawn && active.Source == deadPlayer)
+            return;
+        if (pendingRespawn != null)
+            return;
+
+        Request request = new Request
+        {
+            Kind = LoadKind.Respawn,
+            Source = deadPlayer,
+            DeathDelay = deathDelay,
+            BlackDelay = blackDelay,
+            Fader = fader
+        };
+        if (IsTransitioning)
+        {
+            pendingRespawn = request;
+            Acquire(deadPlayer, PlayerControlLock.Reason.Respawn);
+            return;
+        }
+        TryBegin(request);
+    }
+
+    private bool TryBegin(Request request)
+    {
+        if (IsTransitioning)
+            return false;
+        active = request;
+        Acquire(request.Source, ReasonFor(request));
+        StartCoroutine(ProcessRequests());
+        return true;
+    }
+
+    private IEnumerator ProcessRequests()
+    {
+        while (active != null)
+        {
+            Request request = active;
+            if (request.Kind == LoadKind.Respawn)
+                PrepareRespawn(request);
+            yield return Execute(request);
+            active = pendingRespawn;
+            pendingRespawn = null;
+        }
+    }
+
+    private void PrepareRespawn(Request request)
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (request.Source == null || request.Source.gameObject.scene != scene)
+            request.Source = FindInScene<PlayerHealth>(scene);
+        string destination = scene.name;
+        GameStateManager state = GameStateManager.Instance;
+        if (state != null)
+        {
+            if (state.HasCheckpoint)
+                destination = state.CheckpointSceneName;
+            else if (state.HasInitialSpawn)
+                destination = state.InitialSpawnSceneName;
+        }
+        if (!CanLoadScene(destination))
+        {
+            Debug.LogWarning($"Invalid respawn scene '{destination}'; using current scene.", this);
+            destination = scene.name;
+        }
+        request.SceneName = destination;
+    }
+
+    private IEnumerator Execute(Request request)
+    {
+        bool respawn = request.Kind == LoadKind.Respawn;
+        PlayerControlLock.Reason reason = ReasonFor(request);
+        arrivingPlayer = null;
+        Acquire(request.Source, reason);
+
+        if (respawn)
+        {
+            yield return new WaitForSecondsRealtime(Mathf.Max(0f, request.DeathDelay));
+            SetVisible(request.Source, false);
+        }
+        if (request.Fader != null)
+            yield return request.Fader.FadeToBlack();
+        if (request.Kind == LoadKind.Room)
+            yield return new WaitForSecondsRealtime(Mathf.Max(0f, request.BlackDelay));
+
+        if (!respawn && pendingRespawn != null)
+        {
+            Acquire(request.Source, PlayerControlLock.Reason.Respawn);
+            Release(request.Source, reason);
+            yield break;
         }
 
-        yield return new WaitForSecondsRealtime(blackScreenDuration);
+        if (!CanLoadScene(request.SceneName))
+        {
+            yield return RecoverFromFailedLoad(request);
+            yield break;
+        }
+        if (respawn && GameStateManager.Instance != null)
+            GameStateManager.Instance.ClearKilledEnemies();
 
-        SceneManager.LoadScene(sceneName);
+        awaitingScene = true;
+        AsyncOperation operation = BeginLoad(request.SceneName);
+        if (operation == null)
+        {
+            awaitingScene = false;
+            yield return RecoverFromFailedLoad(request);
+            yield break;
+        }
+        yield return operation;
+        awaitingScene = false;
+
+        yield return null;
+        PlayerHealth player = arrivingPlayer;
+        if (request.Kind != LoadKind.Menu)
+        {
+            if (player == null)
+                Debug.LogError($"No active PlayerHealth found in '{request.SceneName}'.", this);
+            else if (pendingRespawn == null)
+                ApplyArrival(request, player);
+        }
+
+        if (respawn)
+        {
+            yield return new WaitForSecondsRealtime(Mathf.Max(0f, request.BlackDelay));
+            SetVisible(player, true);
+        }
+
+        if (request.Fader != null && pendingRespawn == null)
+            yield return request.Fader.FadeFromBlack();
+
+        if (pendingRespawn != null)
+        {
+            if (player != null)
+                Acquire(player, PlayerControlLock.Reason.Respawn);
+            if (!respawn)
+                Release(player, reason);
+        }
+        else
+            Release(player, reason);
+        arrivingPlayer = null;
+    }
+
+    private AsyncOperation BeginLoad(string sceneName)
+    {
+        try
+        {
+            return SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError($"Scene load failed for '{sceneName}': {exception.Message}", this);
+            return null;
+        }
+    }
+
+    private IEnumerator RecoverFromFailedLoad(Request request)
+    {
+        Debug.LogError($"Could not complete scene load '{request.SceneName}'.", this);
+        if (request.Kind == LoadKind.Respawn)
+            SetVisible(request.Source, true);
+        else
+            Release(request.Source, ReasonFor(request));
+
+        if (request.Fader != null)
+            yield return request.Fader.FadeFromBlack();
     }
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        StartCoroutine(FinishTransitionAfterSceneLoad());
+        if (!awaitingScene || active == null || mode != LoadSceneMode.Single ||
+            (scene.name != active.SceneName && scene.path != active.SceneName &&
+             scene.path != active.SceneName + ".unity"))
+            return;
+        if (active.Kind == LoadKind.Menu)
+            return;
+
+        if (active.Kind == LoadKind.Respawn && GameStateManager.Instance != null)
+            GameStateManager.Instance.ClearKilledEnemies();
+
+        arrivingPlayer = FindInScene<PlayerHealth>(scene);
+        Acquire(arrivingPlayer, ReasonFor(active));
+        if (active.Kind == LoadKind.Respawn)
+            SetVisible(arrivingPlayer, false);
+        if (pendingRespawn != null)
+            Acquire(arrivingPlayer, PlayerControlLock.Reason.Respawn);
     }
 
-    private IEnumerator FinishTransitionAfterSceneLoad()
+    private void ApplyArrival(Request request, PlayerHealth player)
     {
-        if (!isTransitioning)
-            yield break;
+        Scene scene = player.gameObject.scene;
+        bool restoreVitals = request.Kind != LoadKind.Room;
+        Vector3 position = player.transform.position;
 
-        PlayerHealth player = FindAnyObjectByType<PlayerHealth>();
-        if (player == null)
+        if (request.Kind == LoadKind.Room)
         {
-            isTransitioning = false;
-            hasPendingEntrance = false;
-            pendingEntranceId = string.Empty;
-            yield break;
-        }
-
-        FreezePlayer(player.gameObject);
-        yield return null;
-
-        if (hasPendingEntrance)
-        {
-            SceneEntrance[] entrances = FindObjectsByType<SceneEntrance>();
-
-            for (int i = 0; i < entrances.Length; i++)
+            bool found = false;
+            if (!string.IsNullOrWhiteSpace(request.EntranceId))
             {
-                if (entrances[i].entranceId == pendingEntranceId)
+                foreach (SceneEntrance entrance in FindObjectsByType<SceneEntrance>())
                 {
-                    player.transform.position = entrances[i].transform.position;
-
-                    Rigidbody2D rb = player.GetComponent<Rigidbody2D>();
-                    if (rb != null)
+                    if (entrance.gameObject.scene == scene && entrance.entranceId == request.EntranceId)
                     {
-                        rb.linearVelocity = Vector2.zero;
-                        rb.angularVelocity = 0f;
+                        position = entrance.transform.position;
+                        found = true;
+                        break;
                     }
-
-                    PlayerMovement movement = player.GetComponent<PlayerMovement>();
-                    if (movement != null)
-                    {
-                        movement.ResetMomentum();
-                    }
-
-                    hasPendingEntrance = false;
-                    pendingEntranceId = string.Empty;
-                    break;
                 }
             }
-
-            if (hasPendingEntrance)
+            if (!found)
+                Debug.LogWarning($"No entrance '{request.EntranceId}' in '{scene.name}'; using placed player position.", this);
+        }
+        else
+        {
+            GameStateManager state = GameStateManager.Instance;
+            if (state != null && state.TryGetSavedSpawnPosition(scene.name, out Vector3 savedPosition))
+                position = savedPosition;
+            else
             {
-                Debug.LogWarning("No SceneEntrance found with ID: " + pendingEntranceId);
-                hasPendingEntrance = false;
-                pendingEntranceId = string.Empty;
+                SpawnPoint spawn = FindInScene<SpawnPoint>(scene);
+                if (spawn != null)
+                    position = spawn.transform.position;
             }
         }
 
-        UnfreezePlayer(player.gameObject);
-
-        if (screenFader != null)
+        player.transform.position = position;
+        Rigidbody2D body = player.GetComponent<Rigidbody2D>();
+        if (body != null)
         {
-            yield return screenFader.FadeFromBlack();
+            body.linearVelocity = Vector2.zero;
+            body.angularVelocity = 0f;
         }
+        PlayerMovement movement = player.GetComponent<PlayerMovement>();
+        if (movement != null)
+        {
+            movement.ResetMomentum();
+            if (restoreVitals)
+                movement.RefreshUnlockedAbilityState();
+        }
+        PlayerHazardRecovery recovery = player.GetComponent<PlayerHazardRecovery>();
+        if (recovery != null)
+            recovery.SetRecoveryPosition(position);
 
-        isTransitioning = false;
+        if (restoreVitals)
+        {
+            player.ResetToFullHealth();
+            PlayerEnergy energy = player.GetComponent<PlayerEnergy>();
+            if (energy != null)
+                energy.FillEnergyToMax();
+        }
     }
 
-    private void FreezePlayer(GameObject playerObject)
+    private static T FindInScene<T>(Scene scene) where T : Component
     {
-        playerObject.GetComponent<PlayerControlLock>()
-            .Acquire(PlayerControlLock.Reason.SceneTransition);
+        foreach (T component in UnityEngine.Object.FindObjectsByType<T>())
+        {
+            if (component.gameObject.scene == scene)
+                return component;
+        }
+        return null;
     }
 
-    private void UnfreezePlayer(GameObject playerObject)
+    private static PlayerControlLock.Reason ReasonFor(Request request) =>
+        request.Kind == LoadKind.Respawn ? PlayerControlLock.Reason.Respawn :
+        PlayerControlLock.Reason.SceneTransition;
+
+    private static void Acquire(PlayerHealth player, PlayerControlLock.Reason reason)
     {
-        playerObject.GetComponent<PlayerControlLock>()
-            .Release(PlayerControlLock.Reason.SceneTransition);
+        if (player == null)
+            return;
+        PlayerControlLock control = player.GetComponent<PlayerControlLock>();
+        if (control != null)
+            control.Acquire(reason);
+        else
+            Debug.LogError("PlayerControlLock is missing.", player);
+    }
+
+    private static void Release(PlayerHealth player, PlayerControlLock.Reason reason)
+    {
+        if (player == null)
+            return;
+        PlayerControlLock control = player.GetComponent<PlayerControlLock>();
+        if (control != null)
+            control.Release(reason);
+    }
+
+    private static void SetVisible(PlayerHealth player, bool visible)
+    {
+        if (player == null)
+            return;
+        foreach (SpriteRenderer renderer in player.GetComponentsInChildren<SpriteRenderer>(true))
+            renderer.enabled = visible;
     }
 }
