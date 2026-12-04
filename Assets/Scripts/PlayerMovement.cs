@@ -50,37 +50,20 @@ public class PlayerMovement : MonoBehaviour
     public float damageKnockbackUpSpeed = 9f;
     public float damageKnockbackDecay = 4f;
 
-    private Rigidbody2D rb;
     private Camera mainCamera;
     private PlayerEnergy playerEnergy;
     private PlayerInput playerInput;
     private PlayerControlLock controlLock;
     private PlayerMotionOverride motion;
+    private PlayerLocomotion locomotion;
 
     private float horizontalInput;
-    private bool jumpPressed;
-    private bool flyHeld;
-    private bool diveHeld;
-    private bool dashPressed;
-    private bool isInFlightMode;
-
-    private bool hasFlightAbility;
-    private bool hasDashAbility;
-
-    private float currentHorizontalSpeed;
-    private float currentFlightTime;
-
-    private bool isGrounded;
-    private bool wasGrounded;
-
-    private bool hasStartedJump;
-    private float coyoteTimeCounter;
-    private bool wasGliding;
+    private bool jumpPressed, flyHeld, diveHeld, dashPressed;
+    private bool hasFlightAbility, hasDashAbility;
     private int currentDashCharges;
     private int facingDirection = 1;
-    private Vector2 lastGroundedPosition;
 
-    public float CurrentFlightTime => currentFlightTime;
+    public float CurrentFlightTime => locomotion != null ? locomotion.CurrentFlightTime : 0f;
     public float MaxFlightTime => maxFlightTime;
     public int CurrentDashCharges => currentDashCharges;
     public int MaxDashCharges => maxDashCharges;
@@ -88,19 +71,20 @@ public class PlayerMovement : MonoBehaviour
     public bool HasDashAbility => hasDashAbility;
     public int FacingDirection => facingDirection;
     public bool IsMovementDisabled => motion != null && motion.IsKnockback;
-    public Vector2 LastGroundedPosition => lastGroundedPosition;
+    public Vector2 LastGroundedPosition => locomotion != null
+        ? locomotion.LastGroundedPosition : (Vector2)transform.position;
 
     private bool InputLocked => controlLock != null && controlLock.IsInputLocked;
 
     private void Awake()
     {
-        rb = GetComponent<Rigidbody2D>();
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
         mainCamera = Camera.main;
         playerEnergy = GetComponent<PlayerEnergy>();
         playerInput = GetComponent<PlayerInput>();
         controlLock = GetComponent<PlayerControlLock>();
         motion = new PlayerMotionOverride(this, rb);
-        lastGroundedPosition = transform.position;
+        locomotion = new PlayerLocomotion(rb, transform.position);
 
         if (bodyCollider == null)
             bodyCollider = GetComponent<Collider2D>();
@@ -123,14 +107,11 @@ public class PlayerMovement : MonoBehaviour
         hasFlightAbility = GameStateManager.Instance != null && GameStateManager.Instance.HasFlightAbility;
         hasDashAbility = GameStateManager.Instance != null && GameStateManager.Instance.HasDashAbility;
 
-        currentFlightTime = hasFlightAbility ? maxFlightTime : 0f;
+        locomotion?.RefreshFlightAbility(hasFlightAbility, maxFlightTime);
         currentDashCharges = hasDashAbility ? maxDashCharges : 0;
 
         if (!hasFlightAbility)
-        {
             flyHeld = false;
-            isInFlightMode = false;
-        }
 
         if (!hasDashAbility)
         {
@@ -150,11 +131,7 @@ public class PlayerMovement : MonoBehaviour
     private void ResetLocomotionState()
     {
         ClearInputState();
-        currentHorizontalSpeed = 0f;
-        hasStartedJump = false;
-        coyoteTimeCounter = 0f;
-        isInFlightMode = false;
-        wasGliding = false;
+        locomotion?.ResetState();
     }
 
     public void ClearInputState()
@@ -187,19 +164,9 @@ public class PlayerMovement : MonoBehaviour
             return;
 
         if (context.performed)
-        {
             jumpPressed = true;
-        }
         else if (context.canceled && motion != null && !motion.IsDashing)
-        {
-            if (hasStartedJump && rb.linearVelocity.y > 0f)
-            {
-                rb.linearVelocity = new Vector2(
-                    rb.linearVelocity.x,
-                    rb.linearVelocity.y * jumpCutMultiplier
-                );
-            }
-        }
+            locomotion.CutJump(jumpCutMultiplier);
     }
 
     public void OnFly(InputAction.CallbackContext context)
@@ -228,11 +195,9 @@ public class PlayerMovement : MonoBehaviour
             return;
 
         ResetLocomotionState();
-
         Vector2 knockbackVelocity = new Vector2(
             -facingDirection * damageKnockbackHorizontalSpeed,
-            damageKnockbackUpSpeed
-        );
+            damageKnockbackUpSpeed);
 
         motion.BeginKnockback(knockbackVelocity, damageKnockbackMoveDuration,
             damageKnockbackDecay, RefreshHeldHorizontalInput);
@@ -243,7 +208,6 @@ public class PlayerMovement : MonoBehaviour
         if (InputLocked || playerInput == null || !playerInput.isActiveAndEnabled ||
             playerInput.actions == null)
             return;
-
         InputAction action = playerInput.actions.FindAction("Gameplay/MoveHorizontal", false);
         if (action != null && action.enabled)
             SetHorizontalInput(action.ReadValue<float>());
@@ -251,28 +215,12 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        wasGrounded = isGrounded;
-        isGrounded = CheckGrounded();
+        bool grounded = PlayerGroundProbe.IsGrounded(bodyCollider, GetProbeSettings());
+        bool landed = locomotion.ObserveGround(grounded, transform.position,
+            coyoteTimeDuration, Time.deltaTime, hasFlightAbility, maxFlightTime);
 
-        if (isGrounded)
-        {
-            lastGroundedPosition = transform.position;
-            hasStartedJump = false;
-            isInFlightMode = false;
-            coyoteTimeCounter = coyoteTimeDuration;
-        }
-        else
-        {
-            coyoteTimeCounter -= Time.deltaTime;
-        }
-
-        if (isGrounded && !wasGrounded)
-        {
-            if (hasFlightAbility)
-                currentFlightTime = maxFlightTime;
-            if (hasDashAbility)
-                currentDashCharges = maxDashCharges;
-        }
+        if (landed && hasDashAbility)
+            currentDashCharges = maxDashCharges;
 
         if (IsMovementDisabled || InputLocked)
         {
@@ -309,45 +257,9 @@ public class PlayerMovement : MonoBehaviour
         else if (playerEnergy == null || !playerEnergy.TryConsumeCharge())
             return;
 
-        currentHorizontalSpeed = 0f;
+        locomotion.SetHorizontalSpeed(0f);
         motion.BeginDash(direction, dashSpeed, dashDuration, dashEndSpeed,
-            dashCooldown, speed => currentHorizontalSpeed = speed);
-    }
-
-    private bool CheckGrounded()
-    {
-        if (bodyCollider == null)
-            return false;
-
-        Bounds bounds = bodyCollider.bounds;
-        Vector2 boxSize = new Vector2(
-            bounds.size.x * groundCheckWidthMultiplier,
-            groundCheckHeight
-        );
-        Vector2 boxCenter = new Vector2(
-            bounds.center.x,
-            bounds.min.y - groundCheckDistance
-        );
-
-        return Physics2D.OverlapBox(boxCenter, boxSize, 0f, groundLayer);
-    }
-
-    private bool CheckWall(int direction)
-    {
-        if (bodyCollider == null)
-            return false;
-
-        Bounds bounds = bodyCollider.bounds;
-        Vector2 boxSize = new Vector2(
-            wallCheckDistance,
-            bounds.size.y * wallCheckHeightMultiplier
-        );
-        float xPosition = direction > 0
-            ? bounds.max.x + wallCheckDistance * 0.5f
-            : bounds.min.x - wallCheckDistance * 0.5f;
-        Vector2 boxCenter = new Vector2(xPosition, bounds.center.y);
-
-        return Physics2D.OverlapBox(boxCenter, boxSize, 0f, groundLayer);
+            dashCooldown, locomotion.SetHorizontalSpeed);
     }
 
     private void FixedUpdate()
@@ -355,151 +267,50 @@ public class PlayerMovement : MonoBehaviour
         if (IsMovementDisabled || motion.IsDashing)
             return;
 
-        HandleHorizontalMovement();
-        HandleJump();
-        HandleFlight();
-        ApplyBetterFallGravity();
-        LimitFallSpeed();
-    }
+        PlayerGroundProbe.Settings probe = GetProbeSettings();
+        bool pressingIntoWall =
+            (horizontalInput < 0f && PlayerGroundProbe.IsAgainstWall(bodyCollider, probe, -1)) ||
+            (horizontalInput > 0f && PlayerGroundProbe.IsAgainstWall(bodyCollider, probe, 1));
 
-    private void HandleHorizontalMovement()
-    {
-        bool pressingLeftIntoWall = horizontalInput < 0f && CheckWall(-1);
-        bool pressingRightIntoWall = horizontalInput > 0f && CheckWall(1);
-        bool pressingIntoWall = pressingLeftIntoWall || pressingRightIntoWall;
-
-        if (pressingIntoWall)
-        {
-            currentHorizontalSpeed = 0f;
-            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
-            return;
-        }
-
-        if (isInFlightMode)
-        {
-            float targetSpeed = horizontalInput * moveSpeed * 2f;
-            float rate = Mathf.Abs(targetSpeed) > 0.01f
-                ? acceleration * 2f : deceleration * 2f;
-            currentHorizontalSpeed = Mathf.MoveTowards(
-                currentHorizontalSpeed, targetSpeed, rate * Time.fixedDeltaTime);
-        }
-        else
-        {
-            currentHorizontalSpeed = horizontalInput * moveSpeed;
-        }
-
-        rb.linearVelocity = new Vector2(currentHorizontalSpeed, rb.linearVelocity.y);
-    }
-
-    private void HandleJump()
-    {
-        bool flightTakesPriority = hasFlightAbility && flyHeld;
-
-        if (!jumpPressed || flightTakesPriority)
-        {
-            jumpPressed = false;
-            return;
-        }
-
-        bool canUseJump = isGrounded || coyoteTimeCounter > 0f;
-        if (!canUseJump)
-        {
-            jumpPressed = false;
-            return;
-        }
-
-        rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpSpeed);
-        hasStartedJump = true;
-        coyoteTimeCounter = 0f;
+        locomotion.Step(GetLocomotionSettings(), horizontalInput, jumpPressed,
+            flyHeld, diveHeld, hasFlightAbility, pressingIntoWall, Time.fixedDeltaTime);
         jumpPressed = false;
     }
 
-    private void HandleFlight()
+    private PlayerGroundProbe.Settings GetProbeSettings()
     {
-        if (!hasFlightAbility)
-            return;
-
-        if (isGrounded)
+        return new PlayerGroundProbe.Settings
         {
-            if (flyHeld)
-            {
-                isInFlightMode = true;
-                rb.linearVelocity = new Vector2(rb.linearVelocity.x, groundTakeoffSpeed);
-            }
-            return;
-        }
-
-        if (flyHeld && currentFlightTime > 0f)
-        {
-            isInFlightMode = true;
-            currentFlightTime -= Time.fixedDeltaTime;
-            currentFlightTime = Mathf.Max(currentFlightTime, 0f);
-            float newYVelocity = rb.linearVelocity.y + flightAcceleration * Time.fixedDeltaTime;
-            newYVelocity = Mathf.Min(newYVelocity, maxRiseSpeed);
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, newYVelocity);
-        }
+            GroundDistance = groundCheckDistance,
+            GroundHeight = groundCheckHeight,
+            GroundWidthMultiplier = groundCheckWidthMultiplier,
+            WallDistance = wallCheckDistance,
+            WallHeightMultiplier = wallCheckHeightMultiplier,
+            GroundLayer = groundLayer
+        };
     }
 
-    private void ApplyBetterFallGravity()
+    private PlayerLocomotion.Settings GetLocomotionSettings()
     {
-        bool isFalling = rb.linearVelocity.y < 0f;
-        bool isOutOfFlight = currentFlightTime <= 0f;
-        bool isGliding = hasFlightAbility && !isGrounded && flyHeld && isFalling && isOutOfFlight;
-        bool isDiving = !isGrounded && diveHeld && !flyHeld;
-
-        if (wasGliding && !isGliding)
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, maxFallSpeed);
-
-        if (isGliding)
-            rb.gravityScale = 3f * glideGravityMultiplier;
-        else if (isDiving)
-            rb.gravityScale = 3f * diveGravityMultiplier;
-        else if (isFalling)
-            rb.gravityScale = 2f;
-        else
-            rb.gravityScale = 3f;
-
-        wasGliding = isGliding;
-    }
-
-    private void LimitFallSpeed()
-    {
-        float currentMaxFallSpeed = maxFallSpeed;
-        bool isFalling = rb.linearVelocity.y < 0f;
-        bool isOutOfFlight = currentFlightTime <= 0f;
-        bool isGliding = hasFlightAbility && !isGrounded && flyHeld && isFalling && isOutOfFlight;
-        bool isDiving = !isGrounded && diveHeld && !flyHeld;
-
-        if (isGliding)
-            currentMaxFallSpeed *= glideFallSpeedMultiplier;
-        else if (isDiving)
-            currentMaxFallSpeed *= diveFallSpeedMultiplier;
-
-        if (rb.linearVelocity.y < currentMaxFallSpeed)
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, currentMaxFallSpeed);
+        return new PlayerLocomotion.Settings
+        {
+            MoveSpeed = moveSpeed,
+            Acceleration = acceleration,
+            Deceleration = deceleration,
+            JumpSpeed = jumpSpeed,
+            GroundTakeoffSpeed = groundTakeoffSpeed,
+            FlightAcceleration = flightAcceleration,
+            MaxRiseSpeed = maxRiseSpeed,
+            MaxFallSpeed = maxFallSpeed,
+            GlideGravityMultiplier = glideGravityMultiplier,
+            GlideFallSpeedMultiplier = glideFallSpeedMultiplier,
+            DiveGravityMultiplier = diveGravityMultiplier,
+            DiveFallSpeedMultiplier = diveFallSpeedMultiplier
+        };
     }
 
     private void OnDrawGizmosSelected()
     {
-        if (bodyCollider == null)
-            return;
-
-        Bounds bounds = bodyCollider.bounds;
-        Gizmos.color = Color.yellow;
-        Vector3 groundBoxSize = new Vector3(
-            bounds.size.x * groundCheckWidthMultiplier, groundCheckHeight, 0f);
-        Vector3 groundBoxCenter = new Vector3(
-            bounds.center.x, bounds.min.y - groundCheckDistance, 0f);
-        Gizmos.DrawWireCube(groundBoxCenter, groundBoxSize);
-
-        Gizmos.color = Color.red;
-        Vector3 leftWallBoxSize = new Vector3(
-            wallCheckDistance, bounds.size.y * wallCheckHeightMultiplier, 0f);
-        Vector3 leftWallBoxCenter = new Vector3(
-            bounds.min.x - wallCheckDistance * 0.5f, bounds.center.y, 0f);
-        Vector3 rightWallBoxCenter = new Vector3(
-            bounds.max.x + wallCheckDistance * 0.5f, bounds.center.y, 0f);
-        Gizmos.DrawWireCube(leftWallBoxCenter, leftWallBoxSize);
-        Gizmos.DrawWireCube(rightWallBoxCenter, leftWallBoxSize);
+        PlayerGroundProbe.DrawGizmos(bodyCollider, GetProbeSettings());
     }
 }
