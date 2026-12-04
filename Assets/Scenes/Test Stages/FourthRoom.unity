@@ -1831,7 +1831,7 @@ GameObject:
   - component: {fileID: 898546742}
   - component: {fileID: 898546741}
   m_Layer: 0
-  m_Name: Encounter Door
+  m_Name: Entrance Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1849,7 +1849,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0323be44f2d043341bb4fb41e8b89fd3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterDoor
-  encounterId: Fight_01
   slideDistance: 3
   slideDuration: 0.35
 --- !u!61 &898546742
@@ -1965,12 +1964,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 898546740}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 22.5, y: 45.5, z: 0}
   m_LocalScale: {x: 1, y: 3, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1163229866}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &927334027
 PrefabInstance:
@@ -2383,7 +2382,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 1352893611}
+    m_TransformParent: {fileID: 1163229866}
     m_Modifications:
     - target: {fileID: 339183695456283362, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
       propertyPath: enemyId
@@ -2451,6 +2450,53 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2417376301659468123, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
   m_PrefabInstance: {fileID: 1159745385}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1159745387 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 339183695456283362, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
+  m_PrefabInstance: {fileID: 1159745385}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07a54e0556465664a89a6032410f9ca7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
+--- !u!1 &1163229865
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1163229866}
+  m_Layer: 0
+  m_Name: Miniboss Encounter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1163229866
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1163229865}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 898546744}
+  - {fileID: 1197541418}
+  - {fileID: 1681448257}
+  - {fileID: 1159745386}
+  - {fileID: 2099376677}
+  m_Father: {fileID: 1867296321}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1197541414
 GameObject:
   m_ObjectHideFlags: 0
@@ -2464,7 +2510,7 @@ GameObject:
   - component: {fileID: 1197541416}
   - component: {fileID: 1197541415}
   m_Layer: 0
-  m_Name: Encounter Door (1)
+  m_Name: Exit Door
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2482,7 +2528,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0323be44f2d043341bb4fb41e8b89fd3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterDoor
-  encounterId: Fight_01
   slideDistance: 3
   slideDuration: 0.35
 --- !u!61 &1197541416
@@ -2598,12 +2643,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1197541414}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 7.5, y: 45.5, z: 0}
   m_LocalScale: {x: 1, y: 3, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1163229866}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1222072671
 PrefabInstance:
@@ -3139,7 +3184,6 @@ Transform:
   - {fileID: 1973498960}
   - {fileID: 1831189387}
   - {fileID: 1742521148}
-  - {fileID: 1159745386}
   m_Father: {fileID: 1723838161}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1370912706
@@ -3881,7 +3925,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7641a7cff7784fc49a175977f7895902, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterDoorTriggerZone
-  encounterId: Fight_01
+  encounter: {fileID: 2099376678}
 --- !u!61 &1681448256
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -3941,7 +3985,7 @@ Transform:
   m_LocalScale: {x: 1, y: 11, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1163229866}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1723838160
 GameObject:
@@ -4311,6 +4355,7 @@ Transform:
   - {fileID: 399523019}
   - {fileID: 676012870}
   - {fileID: 778343078}
+  - {fileID: 1163229866}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1876835895
@@ -4878,6 +4923,55 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2565537252253222918, guid: 9809fc16e974f6c408eb01dccf63a622, type: 3}
   m_PrefabInstance: {fileID: 2059493527}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2099376676
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2099376677}
+  - component: {fileID: 2099376678}
+  m_Layer: 0
+  m_Name: Encounter Controller
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2099376677
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2099376676}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1163229866}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2099376678
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2099376676}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aabc01b7d2835cf4498d3ca7bd26d2f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EncounterController
+  enemies:
+  - {fileID: 1159745387}
+  doors:
+  - {fileID: 898546741}
+  - {fileID: 1197541415}
 --- !u!1001 &2123717912
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5020,9 +5114,6 @@ SceneRoots:
   - {fileID: 1867296321}
   - {fileID: 287616046}
   - {fileID: 1126917887}
-  - {fileID: 898546744}
-  - {fileID: 1197541418}
-  - {fileID: 1681448257}
   - {fileID: 734706047}
   - {fileID: 549302443}
   - {fileID: 1313892640}

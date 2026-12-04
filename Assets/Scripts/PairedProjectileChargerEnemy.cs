@@ -13,9 +13,6 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
     [Header("Positioning")]
     public float initialTargetAngle = 180f;
 
-    [Header("Encounter Door")]
-    public string encounterDoorId;
-
     private EnemyHealth firstHealth;
     private EnemyHealth secondHealth;
 
@@ -102,11 +99,6 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
     {
         firstDefeated = WasAlreadyKilled(firstHealth);
         secondDefeated = WasAlreadyKilled(secondHealth);
-
-        if (IsEncounterComplete)
-        {
-            OpenEncounterDoor();
-        }
     }
 
     private bool WasAlreadyKilled(EnemyHealth health)
@@ -335,10 +327,7 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
         encounterStarted = true;
 
         if (IsEncounterComplete)
-        {
-            OpenEncounterDoor();
             return;
-        }
 
         ProjectileChargerEnemy survivor =
             firstDefeated ? second : first;
@@ -346,23 +335,6 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
         if (survivor != null)
         {
             survivor.BeginEnrage();
-        }
-    }
-
-    private void OpenEncounterDoor()
-    {
-        if (string.IsNullOrWhiteSpace(encounterDoorId))
-            return;
-
-        EncounterDoor[] doors =
-            FindObjectsByType<EncounterDoor>();
-
-        foreach (EncounterDoor door in doors)
-        {
-            if (door.encounterId == encounterDoorId)
-            {
-                door.OpenDoor();
-            }
         }
     }
 

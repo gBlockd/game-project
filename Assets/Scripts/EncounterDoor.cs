@@ -1,17 +1,8 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// Door used for gated combat encounters.
-/// 
-/// Starts open. When closed, it slides downward by slideDistance.
-/// When opened again, it slides back to its original position.
-/// </summary>
 public class EncounterDoor : MonoBehaviour
 {
-    [Header("Encounter Link")]
-    public string encounterId;
-
     [Header("Movement")]
     public float slideDistance = 3f;
     public float slideDuration = 0.35f;

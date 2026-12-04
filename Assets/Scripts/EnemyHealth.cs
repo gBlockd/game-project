@@ -1,17 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Handles health logic for an enemy.
-/// 
-/// Responsibilities:
-/// - tracks current and maximum health,
-/// - applies damage and healing,
-/// - clamps health within valid bounds,
-/// - triggers visual feedback when damaged,
-/// - persists death across scene transitions when enemyId is set,
-/// - opens linked encounter doors when killed,
-/// - destroys the enemy when health reaches zero.
-/// </summary>
 public class EnemyHealth : MonoBehaviour
 {
     [Header("Health")]
@@ -19,9 +7,6 @@ public class EnemyHealth : MonoBehaviour
 
     [Header("Persistence")]
     public string enemyId;
-
-    [Header("Encounter Door")]
-    public string encounterDoorIdOnDeath;
 
     private int currentHealth;
 
@@ -103,27 +88,8 @@ public class EnemyHealth : MonoBehaviour
             );
         }
     
-        // Notify interested systems of actual death.
         Died?.Invoke(this);
     
-        OpenLinkedEncounterDoors();
-    
         Destroy(gameObject);
-    }
-
-    private void OpenLinkedEncounterDoors()
-    {
-        if (string.IsNullOrWhiteSpace(encounterDoorIdOnDeath))
-            return;
-
-        EncounterDoor[] doors = FindObjectsByType<EncounterDoor>();
-
-        for (int i = 0; i < doors.Length; i++)
-        {
-            if (doors[i].encounterId == encounterDoorIdOnDeath)
-            {
-                doors[i].OpenDoor();
-            }
-        }
     }
 }

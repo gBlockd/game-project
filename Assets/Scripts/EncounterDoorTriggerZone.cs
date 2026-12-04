@@ -1,39 +1,22 @@
+
 using UnityEngine;
 
-/// <summary>
-/// One-time trigger zone that closes matching encounter doors when the player enters.
-/// </summary>
 public class EncounterDoorTriggerZone : MonoBehaviour
 {
-    [Header("Encounter Link")]
-    public string encounterId;
-
-    private bool hasTriggered;
+    [SerializeField] private EncounterController encounter;
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (hasTriggered)
+        if (encounter == null)
             return;
 
-        PlayerMovement player = other.GetComponent<PlayerMovement>();
+        PlayerMovement player =
+            other.GetComponent<PlayerMovement>();
+
         if (player == null)
             return;
 
-        hasTriggered = true;
-        CloseLinkedDoors();
-    }
-
-    private void CloseLinkedDoors()
-    {
-        EncounterDoor[] doors = FindObjectsByType<EncounterDoor>();
-
-        for (int i = 0; i < doors.Length; i++)
-        {
-            if (doors[i].encounterId == encounterId)
-            {
-                doors[i].CloseDoor();
-            }
-        }
+        encounter.BeginEncounter();
     }
 
     private void OnDrawGizmosSelected()
