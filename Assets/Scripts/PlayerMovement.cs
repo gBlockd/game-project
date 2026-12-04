@@ -1,10 +1,6 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>
-/// Handles the player's core movement systems.
-/// </summary>
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Horizontal Movement")]
@@ -57,6 +53,9 @@ public class PlayerMovement : MonoBehaviour
     private Rigidbody2D rb;
     private Camera mainCamera;
     private PlayerEnergy playerEnergy;
+    private PlayerInput playerInput;
+    private PlayerControlLock controlLock;
+    private PlayerMotionOverride motion;
 
     private float horizontalInput;
     private bool jumpPressed;
@@ -76,47 +75,35 @@ public class PlayerMovement : MonoBehaviour
 
     private bool hasStartedJump;
     private float coyoteTimeCounter;
-
     private bool wasGliding;
-
-    private bool isDashing;
-    private bool canDash = true;
     private int currentDashCharges;
-    private Vector2 dashDirection;
-
-    private float normalGravityScale;
     private int facingDirection = 1;
-    private bool movementDisabled;
-    private Coroutine dashCoroutine;
-    private Coroutine movementDisableCoroutine;
+    private Vector2 lastGroundedPosition;
 
     public float CurrentFlightTime => currentFlightTime;
     public float MaxFlightTime => maxFlightTime;
-
     public int CurrentDashCharges => currentDashCharges;
     public int MaxDashCharges => maxDashCharges;
-
     public bool HasFlightAbility => hasFlightAbility;
     public bool HasDashAbility => hasDashAbility;
     public int FacingDirection => facingDirection;
-    public bool IsMovementDisabled => movementDisabled;
-
-    private Vector2 lastGroundedPosition;
+    public bool IsMovementDisabled => motion != null && motion.IsKnockback;
     public Vector2 LastGroundedPosition => lastGroundedPosition;
+
+    private bool InputLocked => controlLock != null && controlLock.IsInputLocked;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
-
         mainCamera = Camera.main;
         playerEnergy = GetComponent<PlayerEnergy>();
-        normalGravityScale = rb.gravityScale;
+        playerInput = GetComponent<PlayerInput>();
+        controlLock = GetComponent<PlayerControlLock>();
+        motion = new PlayerMotionOverride(this, rb);
         lastGroundedPosition = transform.position;
 
         if (bodyCollider == null)
-        {
             bodyCollider = GetComponent<Collider2D>();
-        }
 
         RefreshUnlockedAbilityState();
     }
@@ -124,6 +111,11 @@ public class PlayerMovement : MonoBehaviour
     private void Start()
     {
         RefreshUnlockedAbilityState();
+    }
+
+    private void OnDisable()
+    {
+        ResetMomentum();
     }
 
     public void RefreshUnlockedAbilityState()
@@ -143,45 +135,26 @@ public class PlayerMovement : MonoBehaviour
         if (!hasDashAbility)
         {
             dashPressed = false;
-            isDashing = false;
-            dashDirection = Vector2.zero;
+            if (motion != null && (motion.IsDashing ||
+                motion.CurrentPhase == PlayerMotionOverride.Phase.DashCooldown))
+                motion.Cancel();
         }
     }
 
     public void ResetMomentum()
     {
-        if (dashCoroutine != null)
-        {
-            StopCoroutine(dashCoroutine);
-            dashCoroutine = null;
-        }
+        motion?.Cancel();
+        ResetLocomotionState();
+    }
 
-        if (movementDisableCoroutine != null)
-        {
-            StopCoroutine(movementDisableCoroutine);
-            movementDisableCoroutine = null;
-        }
-
-        movementDisabled = false;
+    private void ResetLocomotionState()
+    {
+        ClearInputState();
         currentHorizontalSpeed = 0f;
-        horizontalInput = 0f;
-        jumpPressed = false;
-        flyHeld = false;
-        diveHeld = false;
         hasStartedJump = false;
         coyoteTimeCounter = 0f;
-        dashPressed = false;
-        isDashing = false;
-        canDash = true;
-        dashDirection = Vector2.zero;
         isInFlightMode = false;
         wasGliding = false;
-
-        if (rb != null)
-        {
-            rb.gravityScale = normalGravityScale;
-            rb.linearVelocity = Vector2.zero;
-        }
     }
 
     public void ClearInputState()
@@ -193,30 +166,31 @@ public class PlayerMovement : MonoBehaviour
         dashPressed = false;
     }
 
+    private void SetHorizontalInput(float value)
+    {
+        horizontalInput = value;
+        if (horizontalInput > 0.01f)
+            facingDirection = 1;
+        else if (horizontalInput < -0.01f)
+            facingDirection = -1;
+    }
+
     public void OnMoveHorizontal(InputAction.CallbackContext context)
     {
-        horizontalInput = context.ReadValue<float>();
-
-        if (horizontalInput > 0.01f)
-        {
-            facingDirection = 1;
-        }
-        else if (horizontalInput < -0.01f)
-        {
-            facingDirection = -1;
-        }
+        if (!InputLocked)
+            SetHorizontalInput(context.ReadValue<float>());
     }
 
     public void OnJump(InputAction.CallbackContext context)
     {
-        if (movementDisabled)
+        if (InputLocked || IsMovementDisabled)
             return;
 
         if (context.performed)
         {
             jumpPressed = true;
         }
-        else if (context.canceled)
+        else if (context.canceled && motion != null && !motion.IsDashing)
         {
             if (hasStartedJump && rb.linearVelocity.y > 0f)
             {
@@ -230,63 +204,49 @@ public class PlayerMovement : MonoBehaviour
 
     public void OnFly(InputAction.CallbackContext context)
     {
-        flyHeld = !movementDisabled && hasFlightAbility && context.ReadValueAsButton();
+        flyHeld = !InputLocked && !IsMovementDisabled && hasFlightAbility
+            && context.ReadValueAsButton();
     }
 
     public void OnDive(InputAction.CallbackContext context)
     {
-        diveHeld = !movementDisabled && context.ReadValueAsButton();
+        diveHeld = !InputLocked && !IsMovementDisabled && context.ReadValueAsButton();
     }
 
     public void OnDash(InputAction.CallbackContext context)
     {
-        if (!hasDashAbility || movementDisabled)
+        if (InputLocked || !hasDashAbility || IsMovementDisabled)
             return;
-
         if (context.performed)
-        {
             dashPressed = true;
-        }
     }
 
-    /// <summary>
-    /// Cancels current movement control and pushes the player opposite their facing direction.
-    /// </summary>
     public void ApplyDamageKnockback()
     {
-        if (rb == null)
+        if (motion == null || !isActiveAndEnabled ||
+            (controlLock != null && controlLock.IsFrozen))
             return;
 
-        if (dashCoroutine != null)
-        {
-            StopCoroutine(dashCoroutine);
-            dashCoroutine = null;
-        }
-
-        if (movementDisableCoroutine != null)
-        {
-            StopCoroutine(movementDisableCoroutine);
-            movementDisableCoroutine = null;
-        }
-
-        ClearInputState();
-        currentHorizontalSpeed = 0f;
-        hasStartedJump = false;
-        coyoteTimeCounter = 0f;
-        isDashing = false;
-        canDash = true;
-        dashDirection = Vector2.zero;
-        isInFlightMode = false;
-        wasGliding = false;
-        rb.gravityScale = normalGravityScale;
-        rb.linearVelocity = Vector2.zero;
+        ResetLocomotionState();
 
         Vector2 knockbackVelocity = new Vector2(
             -facingDirection * damageKnockbackHorizontalSpeed,
             damageKnockbackUpSpeed
         );
 
-        movementDisableCoroutine = StartCoroutine(DamageKnockbackRoutine(knockbackVelocity));
+        motion.BeginKnockback(knockbackVelocity, damageKnockbackMoveDuration,
+            damageKnockbackDecay, RefreshHeldHorizontalInput);
+    }
+
+    private void RefreshHeldHorizontalInput()
+    {
+        if (InputLocked || playerInput == null || !playerInput.isActiveAndEnabled ||
+            playerInput.actions == null)
+            return;
+
+        InputAction action = playerInput.actions.FindAction("Gameplay/MoveHorizontal", false);
+        if (action != null && action.enabled)
+            SetHorizontalInput(action.ReadValue<float>());
     }
 
     private void Update()
@@ -309,44 +269,49 @@ public class PlayerMovement : MonoBehaviour
         if (isGrounded && !wasGrounded)
         {
             if (hasFlightAbility)
-            {
                 currentFlightTime = maxFlightTime;
-            }
-
             if (hasDashAbility)
-            {
                 currentDashCharges = maxDashCharges;
-            }
         }
 
-        if (movementDisabled)
+        if (IsMovementDisabled || InputLocked)
         {
             jumpPressed = false;
             dashPressed = false;
             return;
         }
 
-        if (hasDashAbility && dashPressed && canDash && !isDashing)
-        {
-            if (currentDashCharges > 0)
-            {
-                dashPressed = false;
-                dashCoroutine = StartCoroutine(PerformDash(true));
-            }
-            else if (playerEnergy != null && playerEnergy.TryConsumeCharge())
-            {
-                dashPressed = false;
-                dashCoroutine = StartCoroutine(PerformDash(false));
-            }
-            else
-            {
-                dashPressed = false;
-            }
-        }
-        else
+        if (dashPressed)
         {
             dashPressed = false;
+            TryBeginDash();
         }
+    }
+
+    private void TryBeginDash()
+    {
+        if (!hasDashAbility || !motion.CanDash || InputLocked)
+            return;
+        if (mainCamera == null)
+            mainCamera = Camera.main;
+        if (mainCamera == null || Mouse.current == null)
+            return;
+
+        Vector3 mouseScreenPosition = Mouse.current.position.ReadValue();
+        Vector3 mouseWorldPosition = mainCamera.ScreenToWorldPoint(mouseScreenPosition);
+        mouseWorldPosition.z = 0f;
+        Vector2 direction = (mouseWorldPosition - transform.position).normalized;
+        if (direction.sqrMagnitude < 0.0001f)
+            direction = Vector2.right;
+
+        if (currentDashCharges > 0)
+            currentDashCharges--;
+        else if (playerEnergy == null || !playerEnergy.TryConsumeCharge())
+            return;
+
+        currentHorizontalSpeed = 0f;
+        motion.BeginDash(direction, dashSpeed, dashDuration, dashEndSpeed,
+            dashCooldown, speed => currentHorizontalSpeed = speed);
     }
 
     private bool CheckGrounded()
@@ -355,23 +320,16 @@ public class PlayerMovement : MonoBehaviour
             return false;
 
         Bounds bounds = bodyCollider.bounds;
-
         Vector2 boxSize = new Vector2(
             bounds.size.x * groundCheckWidthMultiplier,
             groundCheckHeight
         );
-
         Vector2 boxCenter = new Vector2(
             bounds.center.x,
             bounds.min.y - groundCheckDistance
         );
 
-        return Physics2D.OverlapBox(
-            boxCenter,
-            boxSize,
-            0f,
-            groundLayer
-        );
+        return Physics2D.OverlapBox(boxCenter, boxSize, 0f, groundLayer);
     }
 
     private bool CheckWall(int direction)
@@ -380,32 +338,21 @@ public class PlayerMovement : MonoBehaviour
             return false;
 
         Bounds bounds = bodyCollider.bounds;
-
         Vector2 boxSize = new Vector2(
             wallCheckDistance,
             bounds.size.y * wallCheckHeightMultiplier
         );
-
         float xPosition = direction > 0
             ? bounds.max.x + wallCheckDistance * 0.5f
             : bounds.min.x - wallCheckDistance * 0.5f;
+        Vector2 boxCenter = new Vector2(xPosition, bounds.center.y);
 
-        Vector2 boxCenter = new Vector2(
-            xPosition,
-            bounds.center.y
-        );
-
-        return Physics2D.OverlapBox(
-            boxCenter,
-            boxSize,
-            0f,
-            groundLayer
-        );
+        return Physics2D.OverlapBox(boxCenter, boxSize, 0f, groundLayer);
     }
 
     private void FixedUpdate()
     {
-        if (movementDisabled || isDashing)
+        if (IsMovementDisabled || motion.IsDashing)
             return;
 
         HandleHorizontalMovement();
@@ -432,14 +379,9 @@ public class PlayerMovement : MonoBehaviour
         {
             float targetSpeed = horizontalInput * moveSpeed * 2f;
             float rate = Mathf.Abs(targetSpeed) > 0.01f
-                ? acceleration * 2f
-                : deceleration * 2f;
-
+                ? acceleration * 2f : deceleration * 2f;
             currentHorizontalSpeed = Mathf.MoveTowards(
-                currentHorizontalSpeed,
-                targetSpeed,
-                rate * Time.fixedDeltaTime
-            );
+                currentHorizontalSpeed, targetSpeed, rate * Time.fixedDeltaTime);
         }
         else
         {
@@ -460,7 +402,6 @@ public class PlayerMovement : MonoBehaviour
         }
 
         bool canUseJump = isGrounded || coyoteTimeCounter > 0f;
-
         if (!canUseJump)
         {
             jumpPressed = false;
@@ -485,20 +426,16 @@ public class PlayerMovement : MonoBehaviour
                 isInFlightMode = true;
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, groundTakeoffSpeed);
             }
-
             return;
         }
 
         if (flyHeld && currentFlightTime > 0f)
         {
             isInFlightMode = true;
-
             currentFlightTime -= Time.fixedDeltaTime;
             currentFlightTime = Mathf.Max(currentFlightTime, 0f);
-
             float newYVelocity = rb.linearVelocity.y + flightAcceleration * Time.fixedDeltaTime;
             newYVelocity = Mathf.Min(newYVelocity, maxRiseSpeed);
-
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, newYVelocity);
         }
     }
@@ -507,31 +444,20 @@ public class PlayerMovement : MonoBehaviour
     {
         bool isFalling = rb.linearVelocity.y < 0f;
         bool isOutOfFlight = currentFlightTime <= 0f;
-
         bool isGliding = hasFlightAbility && !isGrounded && flyHeld && isFalling && isOutOfFlight;
         bool isDiving = !isGrounded && diveHeld && !flyHeld;
 
         if (wasGliding && !isGliding)
-        {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, maxFallSpeed);
-        }
 
         if (isGliding)
-        {
             rb.gravityScale = 3f * glideGravityMultiplier;
-        }
         else if (isDiving)
-        {
             rb.gravityScale = 3f * diveGravityMultiplier;
-        }
         else if (isFalling)
-        {
             rb.gravityScale = 2f;
-        }
         else
-        {
             rb.gravityScale = 3f;
-        }
 
         wasGliding = isGliding;
     }
@@ -539,26 +465,18 @@ public class PlayerMovement : MonoBehaviour
     private void LimitFallSpeed()
     {
         float currentMaxFallSpeed = maxFallSpeed;
-
         bool isFalling = rb.linearVelocity.y < 0f;
         bool isOutOfFlight = currentFlightTime <= 0f;
-
         bool isGliding = hasFlightAbility && !isGrounded && flyHeld && isFalling && isOutOfFlight;
         bool isDiving = !isGrounded && diveHeld && !flyHeld;
 
         if (isGliding)
-        {
             currentMaxFallSpeed *= glideFallSpeedMultiplier;
-        }
         else if (isDiving)
-        {
             currentMaxFallSpeed *= diveFallSpeedMultiplier;
-        }
 
         if (rb.linearVelocity.y < currentMaxFallSpeed)
-        {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, currentMaxFallSpeed);
-        }
     }
 
     private void OnDrawGizmosSelected()
@@ -567,152 +485,21 @@ public class PlayerMovement : MonoBehaviour
             return;
 
         Bounds bounds = bodyCollider.bounds;
-
         Gizmos.color = Color.yellow;
-
         Vector3 groundBoxSize = new Vector3(
-            bounds.size.x * groundCheckWidthMultiplier,
-            groundCheckHeight,
-            0f
-        );
-
+            bounds.size.x * groundCheckWidthMultiplier, groundCheckHeight, 0f);
         Vector3 groundBoxCenter = new Vector3(
-            bounds.center.x,
-            bounds.min.y - groundCheckDistance,
-            0f
-        );
-
+            bounds.center.x, bounds.min.y - groundCheckDistance, 0f);
         Gizmos.DrawWireCube(groundBoxCenter, groundBoxSize);
 
         Gizmos.color = Color.red;
-
         Vector3 leftWallBoxSize = new Vector3(
-            wallCheckDistance,
-            bounds.size.y * wallCheckHeightMultiplier,
-            0f
-        );
-
+            wallCheckDistance, bounds.size.y * wallCheckHeightMultiplier, 0f);
         Vector3 leftWallBoxCenter = new Vector3(
-            bounds.min.x - wallCheckDistance * 0.5f,
-            bounds.center.y,
-            0f
-        );
-
+            bounds.min.x - wallCheckDistance * 0.5f, bounds.center.y, 0f);
         Vector3 rightWallBoxCenter = new Vector3(
-            bounds.max.x + wallCheckDistance * 0.5f,
-            bounds.center.y,
-            0f
-        );
-
+            bounds.max.x + wallCheckDistance * 0.5f, bounds.center.y, 0f);
         Gizmos.DrawWireCube(leftWallBoxCenter, leftWallBoxSize);
         Gizmos.DrawWireCube(rightWallBoxCenter, leftWallBoxSize);
-    }
-
-    private IEnumerator DamageKnockbackRoutine(Vector2 initialVelocity)
-    {
-        movementDisabled = true;
-        rb.gravityScale = 0f;
-
-        float moveDuration = Mathf.Max(0f, damageKnockbackMoveDuration);
-        float decay = Mathf.Max(0f, damageKnockbackDecay);
-        float elapsed = 0f;
-
-        while (elapsed < moveDuration)
-        {
-            float progress = moveDuration > 0f ? Mathf.Clamp01(elapsed / moveDuration) : 1f;
-            float speedMultiplier = Mathf.Exp(-decay * progress);
-            rb.linearVelocity = initialVelocity * speedMultiplier;
-
-            elapsed += Time.fixedDeltaTime;
-            yield return new WaitForFixedUpdate();
-        }
-
-        rb.linearVelocity = Vector2.zero;
-        rb.gravityScale = normalGravityScale;
-        movementDisabled = false;
-        RefreshHeldHorizontalInput();
-        movementDisableCoroutine = null;
-    }
-
-    private void RefreshHeldHorizontalInput()
-    {
-        if (Keyboard.current == null)
-            return;
-
-        float heldHorizontalInput = 0f;
-
-        if (Keyboard.current.aKey.isPressed)
-        {
-            heldHorizontalInput -= 1f;
-        }
-
-        if (Keyboard.current.dKey.isPressed)
-        {
-            heldHorizontalInput += 1f;
-        }
-
-        horizontalInput = heldHorizontalInput;
-
-        if (horizontalInput > 0.01f)
-        {
-            facingDirection = 1;
-        }
-        else if (horizontalInput < -0.01f)
-        {
-            facingDirection = -1;
-        }
-    }
-
-    private IEnumerator PerformDash(bool consumeNormalDashCharge)
-    {
-        if (!hasDashAbility || mainCamera == null || !canDash)
-        {
-            dashCoroutine = null;
-            yield break;
-        }
-
-        if (consumeNormalDashCharge)
-        {
-            if (currentDashCharges <= 0)
-            {
-                dashCoroutine = null;
-                yield break;
-            }
-
-            currentDashCharges--;
-        }
-
-        canDash = false;
-        isDashing = true;
-
-        Vector3 mouseScreenPosition = Mouse.current.position.ReadValue();
-        Vector3 mouseWorldPosition = mainCamera.ScreenToWorldPoint(mouseScreenPosition);
-        mouseWorldPosition.z = 0f;
-
-        dashDirection = (mouseWorldPosition - transform.position).normalized;
-
-        if (dashDirection.sqrMagnitude < 0.0001f)
-        {
-            dashDirection = Vector2.right;
-        }
-
-        currentHorizontalSpeed = 0f;
-
-        rb.gravityScale = 0f;
-        rb.linearVelocity = dashDirection * dashSpeed;
-
-        yield return new WaitForSeconds(dashDuration);
-
-        rb.gravityScale = normalGravityScale;
-        rb.linearVelocity = dashDirection * dashEndSpeed;
-
-        currentHorizontalSpeed = rb.linearVelocity.x;
-
-        isDashing = false;
-
-        yield return new WaitForSeconds(dashCooldown);
-
-        canDash = true;
-        dashCoroutine = null;
     }
 }
