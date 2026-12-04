@@ -7,7 +7,8 @@ using UnityEngine;
 /// This enemy does not receive knockback.
 /// Contact damage should only be active while dashing.
 /// </summary>
-public class ProjectileChargerEnemy : MonoBehaviour
+public class ProjectileChargerEnemy :
+    MonoBehaviour, IContactDamagePolicy
 {
     private enum AttackPattern
     {

@@ -11,7 +11,8 @@ using UnityEngine;
 /// - holds the crawler still for a short beat after the shove finishes,
 /// - restores normal crawling afterward.
 /// </summary>
-public class CrawlerEnemyKnockback : MonoBehaviour
+public class CrawlerEnemyKnockback :
+    MonoBehaviour, IEnemyKnockback
 {
     private const float PreviousPostKnockbackFreezeDuration = 0.15f;
     private const float DefaultPostKnockbackFreezeDuration = 0.35f;

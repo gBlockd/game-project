@@ -11,7 +11,8 @@ using UnityEngine;
 /// - restores the enemy's previous momentum afterward,
 /// - respects knockback immunity from the movement script.
 /// </summary>
-public class FlyingEnemyKnockback : MonoBehaviour
+public class FlyingEnemyKnockback :
+    MonoBehaviour, IEnemyKnockback
 {
     private const float PreviousPostKnockbackFreezeDuration = 0.15f;
     private const float DefaultPostKnockbackFreezeDuration = 0.35f;

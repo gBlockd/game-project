@@ -145,16 +145,16 @@ public class AttackHitbox : MonoBehaviour
 
         Vector2 playerPosition = GetOwnerPosition();
 
-        FlyingEnemyKnockback flyingKnockback = other.GetComponent<FlyingEnemyKnockback>();
-        if (flyingKnockback != null)
+        // Knockback only applies to surviving enemies.
+        if (!enemy.IsDead)
         {
-            flyingKnockback.ApplyKnockback(playerPosition);
-        }
+            IEnemyKnockback knockback =
+                other.GetComponent<IEnemyKnockback>();
 
-        CrawlerEnemyKnockback crawlerKnockback = other.GetComponent<CrawlerEnemyKnockback>();
-        if (crawlerKnockback != null)
-        {
-            crawlerKnockback.ApplyKnockback(playerPosition);
+            if (knockback != null)
+            {
+                knockback.ApplyKnockback(GetOwnerPosition());
+            }
         }
 
         enemy.TakeDamage(damage);
