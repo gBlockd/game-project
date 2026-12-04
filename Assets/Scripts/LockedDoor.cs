@@ -1,38 +1,52 @@
+using System;
 using UnityEngine;
 
-/// <summary>
-/// A door that disappears permanently once its matching button is activated.
-/// 
-/// Behavior:
-/// - registers itself with the GameStateManager,
-/// - checks whether its linked button has already been activated,
-/// - disables itself when that button is activated,
-/// - remains open after respawn/scene reload.
-/// </summary>
 public class LockedDoor : MonoBehaviour
 {
     [Header("Door")]
     public string buttonId;
 
+    private GameStateManager state;
+
+    private void OnEnable()
+    {
+        BindToState();
+    }
+
     private void Start()
     {
-        if (GameStateManager.Instance != null)
+        BindToState();
+    }
+
+    private void BindToState()
+    {
+        if (state == null)
         {
-            GameStateManager.Instance.RegisterDoor(this);
-            UpdateDoorState();
+            state = GameStateManager.Instance;
+            if (state == null)
+                return;
+            state.ButtonActivated += OnButtonActivated;
         }
+        UpdateDoorState();
+    }
+
+    private void OnDisable()
+    {
+        if (state != null)
+            state.ButtonActivated -= OnButtonActivated;
+        state = null;
+    }
+
+    private void OnButtonActivated(string id)
+    {
+        if (string.Equals(buttonId, id, StringComparison.Ordinal))
+            UpdateDoorState();
     }
 
     public void UpdateDoorState()
     {
-        if (GameStateManager.Instance != null && GameStateManager.Instance.IsButtonActivated(buttonId))
-        {
-            OpenDoor();
-        }
-    }
-
-    private void OpenDoor()
-    {
-        gameObject.SetActive(false);
+        if (GameStateManager.Instance != null &&
+            GameStateManager.Instance.IsButtonActivated(buttonId))
+            gameObject.SetActive(false);
     }
 }
