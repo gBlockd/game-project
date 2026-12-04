@@ -244,8 +244,25 @@ public class PlayerAttack : MonoBehaviour
     /// The spawned object reuses AttackHitbox for damage, marks, knockback,
     /// checkpoint activation, and button activation.
     /// </summary>
+
     private IEnumerator PerformRangedMeleeAttack()
     {
+        if (attackHitboxObject == null ||
+            mainCamera == null ||
+            Mouse.current == null)
+        {
+            yield break;
+        }
+
+        canRangedMelee = false;
+
+        Vector2 attackDirection =
+            GetAimDirection(transform.position);
+
+        Vector2 spawnPosition =
+            (Vector2)transform.position +
+            attackDirection * rangedMeleeSpawnDistance;
+
         GameObject stagingObject =
             new GameObject("Ranged Hitbox Staging");
 
@@ -263,16 +280,21 @@ public class PlayerAttack : MonoBehaviour
 
         Destroy(stagingObject);
 
-        AttackHitbox attackHitbox = rangedHitboxObject.GetComponent<AttackHitbox>();
+        AttackHitbox attackHitbox =
+            rangedHitboxObject.GetComponent<AttackHitbox>();
+
         if (attackHitbox != null)
         {
             attackHitbox.ConfigureOwner(combat);
         }
 
-        RangedMeleeProjectile rangedProjectile = rangedHitboxObject.GetComponent<RangedMeleeProjectile>();
+        RangedMeleeProjectile rangedProjectile =
+            rangedHitboxObject.GetComponent<RangedMeleeProjectile>();
+
         if (rangedProjectile == null)
         {
-            rangedProjectile = rangedHitboxObject.AddComponent<RangedMeleeProjectile>();
+            rangedProjectile =
+                rangedHitboxObject.AddComponent<RangedMeleeProjectile>();
         }
 
         rangedProjectile.Initialize(
@@ -288,6 +310,7 @@ public class PlayerAttack : MonoBehaviour
 
         canRangedMelee = true;
     }
+
 
     private Vector2 GetAimDirection(Vector2 origin)
     {
