@@ -133,55 +133,78 @@ public class AttackHitbox : MonoBehaviour
         buttonsHit.Add(button);
     }
 
+    
     private void TryDamageEnemy(Collider2D other)
     {
         EnemyHealth enemy = other.GetComponent<EnemyHealth>();
-
-        if (enemy == null || !enemy.CanTakeDamage)
+    
+        if (enemy == null || enemiesHit.Contains(enemy))
             return;
-
-        if (enemiesHit.Contains(enemy))
+    
+        EnemyMark enemyMark = other.GetComponent<EnemyMark>();
+    
+        bool markedCombo = enemyMark != null && enemyMark.IsMarked;
+    
+        int totalDamage = damage;
+    
+        if (markedCombo)
+        {
+            totalDamage += markedBonusDamage;
+        }
+    
+        // Resolve the entire attack as one damage operation.
+        if (!enemy.TryTakeDamage(totalDamage))
             return;
-
-        Vector2 playerPosition = GetOwnerPosition();
-
-        FlyingEnemyKnockback flyingKnockback = other.GetComponent<FlyingEnemyKnockback>();
-        if (flyingKnockback != null)
-        {
-            flyingKnockback.ApplyKnockback(playerPosition);
-        }
-
-        CrawlerEnemyKnockback crawlerKnockback = other.GetComponent<CrawlerEnemyKnockback>();
-        if (crawlerKnockback != null)
-        {
-            crawlerKnockback.ApplyKnockback(playerPosition);
-        }
-
-        enemy.TakeDamage(damage);
+    
         enemiesHit.Add(enemy);
-
+    
+        // Knockback only applies to surviving enemies.
+        if (!enemy.IsDead)
+        {
+            Vector2 playerPosition = GetOwnerPosition();
+    
+            FlyingEnemyKnockback flyingKnockback =
+                other.GetComponent<FlyingEnemyKnockback>();
+    
+            if (flyingKnockback != null)
+            {
+                flyingKnockback.ApplyKnockback(playerPosition);
+            }
+    
+            CrawlerEnemyKnockback crawlerKnockback =
+                other.GetComponent<CrawlerEnemyKnockback>();
+    
+            if (crawlerKnockback != null)
+            {
+                crawlerKnockback.ApplyKnockback(playerPosition);
+            }
+        }
+    
         PlayerEnergy playerEnergy = GetOwnerEnergy();
+    
         if (playerEnergy != null)
         {
             playerEnergy.AddEnergy(playerEnergy.meleeHitEnergy);
         }
-
-        EnemyMark enemyMark = other.GetComponent<EnemyMark>();
-        if (enemyMark != null && enemyMark.ConsumeMark())
+    
+        if (markedCombo)
         {
-            enemy.TakeDamage(markedBonusDamage);
-
+            enemyMark.ConsumeMark();
+    
             if (playerProjectileAttack != null)
             {
                 playerProjectileAttack.RefreshProjectileCooldown();
             }
-
+    
             if (playerEnergy != null)
             {
-                playerEnergy.AddEnergy(playerEnergy.markedComboBonusEnergy);
+                playerEnergy.AddEnergy(
+                    playerEnergy.markedComboBonusEnergy
+                );
             }
         }
     }
+
 
     private PlayerHealth GetOwnerHealth()
     {
