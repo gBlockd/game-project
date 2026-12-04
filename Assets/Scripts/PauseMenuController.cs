@@ -4,13 +4,6 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Controls the gameplay pause menu.
-///
-/// Pausing freezes scaled gameplay time, shows the pause UI, unlocks the cursor,
-/// and disables gameplay PlayerInput components so normal player actions are not
-/// processed while the menu is open.
-/// </summary>
 public class PauseMenuController : MonoBehaviour
 {
     [Header("Panels")]
@@ -29,7 +22,8 @@ public class PauseMenuController : MonoBehaviour
     public bool listenForEscapeKey = true;
     public bool disableGameplayPlayerInput = true;
 
-    private readonly List<PlayerInput> disabledGameplayInputs = new List<PlayerInput>();
+    private readonly List<PlayerControlLock> pausedPlayers =
+    new List<PlayerControlLock>();
 
     private bool isPaused;
     private int lastPauseToggleFrame = -1;
@@ -218,59 +212,41 @@ public class PauseMenuController : MonoBehaviour
 
     private void DisableGameplayInput()
     {
-        disabledGameplayInputs.Clear();
+        pausedPlayers.Clear();
 
-        PlayerInput[] playerInputs = FindObjectsByType<PlayerInput>(FindObjectsSortMode.None);
-        foreach (PlayerInput playerInput in playerInputs)
+        PlayerControlLock[] players =
+            FindObjectsByType<PlayerControlLock>();
+
+        foreach (PlayerControlLock player in players)
         {
-            if (playerInput == null || !playerInput.enabled)
-                continue;
-
-            playerInput.enabled = false;
-            disabledGameplayInputs.Add(playerInput);
+            player.Acquire(PlayerControlLock.Reason.Pause);
+            pausedPlayers.Add(player);
         }
     }
 
     private void RestoreGameplayInput()
     {
-        foreach (PlayerInput playerInput in disabledGameplayInputs)
+        foreach (PlayerControlLock player in pausedPlayers)
         {
-            if (playerInput != null)
+            if (player != null)
             {
-                playerInput.enabled = true;
+                player.Release(
+                    PlayerControlLock.Reason.Pause
+                );
             }
         }
 
-        disabledGameplayInputs.Clear();
+        pausedPlayers.Clear();
     }
 
     private void ClearGameplayInputBuffers()
     {
-        PlayerMovement[] movementScripts = FindObjectsByType<PlayerMovement>(FindObjectsSortMode.None);
-        foreach (PlayerMovement movement in movementScripts)
-        {
-            if (movement != null)
-            {
-                movement.ClearInputState();
-            }
-        }
+        PlayerControlLock[] players =
+            FindObjectsByType<PlayerControlLock>();
 
-        PlayerAttack[] attackScripts = FindObjectsByType<PlayerAttack>(FindObjectsSortMode.None);
-        foreach (PlayerAttack attack in attackScripts)
+        foreach (PlayerControlLock player in players)
         {
-            if (attack != null)
-            {
-                attack.ClearInputState();
-            }
-        }
-
-        PlayerProjectileAttack[] projectileAttackScripts = FindObjectsByType<PlayerProjectileAttack>(FindObjectsSortMode.None);
-        foreach (PlayerProjectileAttack projectileAttack in projectileAttackScripts)
-        {
-            if (projectileAttack != null)
-            {
-                projectileAttack.ClearInputState();
-            }
+            player.ClearInputState();
         }
     }
 

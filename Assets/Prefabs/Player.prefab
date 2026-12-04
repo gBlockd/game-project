@@ -197,6 +197,7 @@ GameObject:
   - component: {fileID: 7307025832559878854}
   - component: {fileID: -1265555031157248700}
   - component: {fileID: 5908522845479179198}
+  - component: {fileID: -6204427946646956773}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -572,6 +573,10 @@ MonoBehaviour:
   dashEndSpeed: 16
   maxDashCharges: 3
   dashCooldown: 0.5
+  damageKnockbackMoveDuration: 0.25
+  damageKnockbackHorizontalSpeed: 14
+  damageKnockbackUpSpeed: 9
+  damageKnockbackDecay: 4
 --- !u!114 &4293475544043593789
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -688,3 +693,15 @@ MonoBehaviour:
   healDuration: 10
   berserkDuration: 5
   berserkColor: {r: 1, g: 0, b: 0, a: 1}
+--- !u!114 &-6204427946646956773
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3726930671731581257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1670906db8f96f4a89d96beea630ed2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerControlLock

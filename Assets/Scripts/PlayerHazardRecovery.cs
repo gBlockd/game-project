@@ -2,20 +2,6 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>
-/// Handles non-lethal hazard recovery for the player.
-/// 
-/// Behavior:
-/// - stores the current hazard recovery position,
-/// - allows recovery zones to update that position by ID,
-/// - applies hazard damage,
-/// - resets projectile charger enemies when recovery begins,
-/// - briefly freezes the player,
-/// - returns them to the selected hazard recovery point,
-/// - restores control afterward.
-/// 
-/// If the damage kills the player, normal death handling takes over instead.
-/// </summary>
 public class PlayerHazardRecovery : MonoBehaviour
 {
     [Header("Hazard Recovery")]
@@ -23,6 +9,7 @@ public class PlayerHazardRecovery : MonoBehaviour
 
     private PlayerHealth playerHealth;
     private PlayerMovement playerMovement;
+    private PlayerControlLock controlLock;
     private bool isRecovering;
 
     private Vector2 currentRecoveryPosition;
@@ -33,7 +20,7 @@ public class PlayerHazardRecovery : MonoBehaviour
     {
         playerHealth = GetComponent<PlayerHealth>();
         playerMovement = GetComponent<PlayerMovement>();
-
+        controlLock = GetComponent<PlayerControlLock>();
         currentRecoveryPosition = transform.position;
     }
 
@@ -91,6 +78,13 @@ public class PlayerHazardRecovery : MonoBehaviour
 
         yield return new WaitForSeconds(recoveryPauseDuration);
 
+        if (playerHealth.IsDead)
+        {
+            UnfreezePlayer();
+            isRecovering = false;
+            yield break;
+        }
+
         transform.position = returnPosition;
 
         Rigidbody2D rb = GetComponent<Rigidbody2D>();
@@ -122,69 +116,15 @@ public class PlayerHazardRecovery : MonoBehaviour
 
     private void FreezePlayer()
     {
-        Rigidbody2D rb = GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-            rb.simulated = false;
-        }
-
-        PlayerInput playerInput = GetComponent<PlayerInput>();
-        if (playerInput != null)
-        {
-            playerInput.enabled = false;
-        }
-
-        if (playerMovement != null)
-        {
-            playerMovement.enabled = false;
-        }
-
-        PlayerAttack playerAttack = GetComponent<PlayerAttack>();
-        if (playerAttack != null)
-        {
-            playerAttack.enabled = false;
-        }
-
-        PlayerProjectileAttack projectileAttack = GetComponent<PlayerProjectileAttack>();
-        if (projectileAttack != null)
-        {
-            projectileAttack.enabled = false;
-        }
+        controlLock.Acquire(
+            PlayerControlLock.Reason.HazardRecovery
+        );
     }
 
     private void UnfreezePlayer()
     {
-        Rigidbody2D rb = GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.simulated = true;
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-        }
-
-        PlayerInput playerInput = GetComponent<PlayerInput>();
-        if (playerInput != null)
-        {
-            playerInput.enabled = true;
-        }
-
-        if (playerMovement != null)
-        {
-            playerMovement.enabled = true;
-        }
-
-        PlayerAttack playerAttack = GetComponent<PlayerAttack>();
-        if (playerAttack != null)
-        {
-            playerAttack.enabled = true;
-        }
-
-        PlayerProjectileAttack projectileAttack = GetComponent<PlayerProjectileAttack>();
-        if (projectileAttack != null)
-        {
-            projectileAttack.enabled = true;
-        }
+        controlLock.Release(
+            PlayerControlLock.Reason.HazardRecovery
+        );
     }
 }

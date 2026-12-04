@@ -144,6 +144,14 @@ public class PlayerAttack : MonoBehaviour
     /// Each input flag is cleared after being processed so each press only
     /// requests one attack.
     /// </summary>
+    /// 
+    public void CancelActiveHitbox()
+    {
+        ClearInputState();
+
+        if (attackHitboxObject != null)
+            attackHitboxObject.SetActive(false);
+    }
     private void Update()
     {
         if (attackPressed)

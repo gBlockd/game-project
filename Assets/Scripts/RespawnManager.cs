@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -122,72 +121,14 @@ public class RespawnManager : MonoBehaviour
 
     private void FreezePlayer(GameObject playerObject)
     {
-        Rigidbody2D rb = playerObject.GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-            rb.simulated = false;
-        }
-
-        PlayerInput playerInput = playerObject.GetComponent<PlayerInput>();
-        if (playerInput != null)
-        {
-            playerInput.enabled = false;
-        }
-
-        PlayerMovement movement = playerObject.GetComponent<PlayerMovement>();
-        if (movement != null)
-        {
-            movement.enabled = false;
-        }
-
-        PlayerAttack playerAttack = playerObject.GetComponent<PlayerAttack>();
-        if (playerAttack != null)
-        {
-            playerAttack.enabled = false;
-        }
-
-        PlayerProjectileAttack projectileAttack = playerObject.GetComponent<PlayerProjectileAttack>();
-        if (projectileAttack != null)
-        {
-            projectileAttack.enabled = false;
-        }
+        playerObject.GetComponent<PlayerControlLock>()
+            .Acquire(PlayerControlLock.Reason.Respawn);
     }
 
     private void UnfreezePlayer(GameObject playerObject)
     {
-        Rigidbody2D rb = playerObject.GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.simulated = true;
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-        }
-
-        PlayerInput playerInput = playerObject.GetComponent<PlayerInput>();
-        if (playerInput != null)
-        {
-            playerInput.enabled = true;
-        }
-
-        PlayerMovement movement = playerObject.GetComponent<PlayerMovement>();
-        if (movement != null)
-        {
-            movement.enabled = true;
-        }
-
-        PlayerAttack playerAttack = playerObject.GetComponent<PlayerAttack>();
-        if (playerAttack != null)
-        {
-            playerAttack.enabled = true;
-        }
-
-        PlayerProjectileAttack projectileAttack = playerObject.GetComponent<PlayerProjectileAttack>();
-        if (projectileAttack != null)
-        {
-            projectileAttack.enabled = true;
-        }
+        playerObject.GetComponent<PlayerControlLock>()
+            .Release(PlayerControlLock.Reason.Respawn);
     }
 
     private void SetPlayerVisible(GameObject playerObject, bool visible)
