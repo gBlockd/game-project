@@ -47,6 +47,7 @@ GameObject:
   - component: {fileID: 7621806875399351717}
   - component: {fileID: 8675477071829844178}
   - component: {fileID: 8803989285614154937}
+  - component: {fileID: 7589897989819323689}
   m_Layer: 0
   m_Name: (Miniboss) Ranged Charger
   m_TagString: Untagged
@@ -143,7 +144,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
   maxHealth: 250
   enemyId: 
-  encounterDoorIdOnDeath: 
 --- !u!114 &4655707702110991206
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -283,3 +283,16 @@ MonoBehaviour:
   shiftingProjectilePrefab: {fileID: 5089571314493488957, guid: f78ab31abdf3fa048acf7a5f55660afc, type: 3}
   projectileSpawnPoint: {fileID: 6600149946732184350}
   projectileSpreadAngle: 20
+  enragePauseDuration: 2
+--- !u!114 &7589897989819323689
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5571058094598135133}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6502625782682054591444803e43d242, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySpriteTint

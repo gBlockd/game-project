@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 8703559392536471767}
   - component: {fileID: 4566005067388810461}
   - component: {fileID: 4046469760381062223}
+  - component: {fileID: 1528006909823141696}
   m_Layer: 6
   m_Name: Crawler
   m_TagString: Untagged
@@ -141,6 +142,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a57232d80d2ea9e438e1adf62773a368, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyMark
+  markColor: {r: 0, g: 1, b: 0, a: 1}
 --- !u!61 &7513374374163836907
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -252,6 +254,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CrawlerEnemyKnockback
   knockbackDistance: 0.75
   knockbackDuration: 0.08
+  postKnockbackFreezeDuration: 0.35
+--- !u!114 &1528006909823141696
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4189137377982120447}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6502625782682054591444803e43d242, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySpriteTint
 --- !u!1 &5151639073988339439
 GameObject:
   m_ObjectHideFlags: 0

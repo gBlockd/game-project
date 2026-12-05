@@ -48,6 +48,7 @@ GameObject:
   - component: {fileID: 4414340048009529035}
   - component: {fileID: 8181668744600215373}
   - component: {fileID: 6751008697840236039}
+  - component: {fileID: 1542201542999985571}
   m_Layer: 0
   m_Name: Simple Ranged
   m_TagString: Untagged
@@ -170,6 +171,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a57232d80d2ea9e438e1adf62773a368, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyMark
+  markColor: {r: 0, g: 1, b: 0, a: 1}
 --- !u!61 &1538381682516341520
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -244,6 +246,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FlyingEnemyKnockback
   knockbackDistance: 3
   knockbackDuration: 0.2
+  postKnockbackFreezeDuration: 0.35
 --- !u!114 &6751008697840236039
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -275,3 +278,15 @@ MonoBehaviour:
   attackCooldown: 1.5
   projectilePrefab: {fileID: 5089571314493488957, guid: 0e6f6107ed0957b428a9161e815e7d7c, type: 3}
   projectileSpawnPoint: {fileID: 1265786808209227934}
+--- !u!114 &1542201542999985571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7436787789962109477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6502625782682054591444803e43d242, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySpriteTint
