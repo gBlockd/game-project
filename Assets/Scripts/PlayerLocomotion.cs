@@ -135,6 +135,16 @@ public sealed class PlayerLocomotion
             diveHeld
         );
     }
+    internal void RestoreFlightTime(
+        float remaining,
+        float maximum)
+    {
+        CurrentFlightTime = Mathf.Clamp(
+            remaining,
+            0f,
+            Mathf.Max(0f, maximum)
+        );
+    }
 
     private void ApplyHorizontal(
         Settings settings,
@@ -264,5 +274,4 @@ public sealed class PlayerLocomotion
             );
         }
     }
-
 }

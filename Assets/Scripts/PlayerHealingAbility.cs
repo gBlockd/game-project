@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -15,11 +14,31 @@ public class PlayerHealingAbility : MonoBehaviour
     private PlayerBerserkAbility berserk;
     private PlayerControlLock controlLock;
     private PlayerCapabilities capabilities;
-    private Coroutine routine;
 
-    public bool IsHealing => routine != null;
+    private double remainingTime;
+    private double timeUntilTick;
+    private int activeAmount;
+    private float activeInterval;
+
+    public bool IsHealing => remainingTime > 0f;
     public bool IsAvailable => capabilities != null &&
         capabilities.Has(PlayerCapability.Energy | PlayerCapability.Healing);
+
+    // Values only: no reference to the outgoing player or its coroutines.
+    internal readonly struct RoomState
+    {
+        public readonly double RemainingTime, TimeUntilTick;
+        public readonly float Interval;
+        public readonly int Amount;
+
+        public RoomState(double remainingTime, double timeUntilTick, int amount, float interval)
+        {
+            RemainingTime = remainingTime;
+            TimeUntilTick = timeUntilTick;
+            Amount = amount;
+            Interval = interval;
+        }
+    }
 
     private void Awake()
     {
@@ -80,34 +99,73 @@ public class PlayerHealingAbility : MonoBehaviour
         if (!isActiveAndEnabled || !IsAvailable || IsHealing || health.IsDead ||
             (controlLock != null && controlLock.IsInputLocked) ||
             (berserk != null && berserk.IsActive) ||
-            health.CurrentHealth >= health.MaxHealth ||
-            healAmountPerTick <= 0 || healTickInterval <= 0f || healDuration <= 0f)
+            health.CurrentHealth >= health.MaxHealth || healAmountPerTick <= 0 ||
+            !(healTickInterval > 0f) || float.IsInfinity(healTickInterval) ||
+            !(healDuration > 0f) || float.IsInfinity(healDuration))
             return false;
 
         if (!energy.TryConsumeCharge())
             return false;
 
-        routine = StartCoroutine(HealRoutine(healAmountPerTick, healTickInterval, healDuration));
+        activeAmount = healAmountPerTick;
+        activeInterval = healTickInterval;
+        remainingTime = healDuration;
+        timeUntilTick = activeInterval;
+        health.Heal(activeAmount); // Preserve the original immediate first tick.
         return true;
     }
 
-    private IEnumerator HealRoutine(int amount, float interval, float duration)
+    private void Update()
     {
-        float elapsed = 0f;
-        while (elapsed < duration && !health.IsDead && IsAvailable)
+        if (!IsHealing)
+            return;
+        if (health.IsDead || !IsAvailable)
         {
-            health.Heal(amount);
-            yield return new WaitForSeconds(interval);
-            elapsed += interval;
+            CancelHealing();
+            return;
         }
-        routine = null;
+        if (controlLock != null && controlLock.HasLock(PlayerControlLock.Reason.SceneTransition))
+            return;
+
+        double elapsed = System.Math.Min(Time.deltaTime, remainingTime);
+        // Resolve scheduled ticks, but never add a tick at/after expiration.
+        while (timeUntilTick <= elapsed && timeUntilTick < remainingTime)
+        {
+            elapsed -= timeUntilTick;
+            remainingTime -= timeUntilTick;
+            timeUntilTick = activeInterval;
+            health.Heal(activeAmount);
+        }
+
+        remainingTime -= elapsed;
+        timeUntilTick -= elapsed;
+        if (remainingTime <= 0f)
+            CancelHealing();
+    }
+
+    internal RoomState CaptureRoomState() => IsHealing
+        ? new RoomState(remainingTime, timeUntilTick, activeAmount, activeInterval)
+        : default;
+
+    internal void RestoreRoomState(RoomState state)
+    {
+        CancelHealing();
+        if (!isActiveAndEnabled || !IsAvailable || health.IsDead ||
+            !(state.RemainingTime > 0f) || !(state.Interval > 0f) || state.Amount <= 0)
+            return;
+
+        remainingTime = state.RemainingTime;
+        timeUntilTick = System.Math.Max(0d, state.TimeUntilTick);
+        activeAmount = state.Amount;
+        activeInterval = state.Interval;
+        // Do not consume a charge or apply a new immediate tick on restoration.
     }
 
     public void CancelHealing()
     {
-        if (routine == null)
-            return;
-        StopCoroutine(routine);
-        routine = null;
+        remainingTime = 0f;
+        timeUntilTick = 0f;
+        activeAmount = 0;
+        activeInterval = 0f;
     }
 }

@@ -63,7 +63,13 @@ public class PlayerEnergy : MonoBehaviour
             capabilities.Changed -= OnCapabilitiesChanged;
     }
 
-    // Independent effects can block ordinary gain without blocking one another's cleanup.
+    internal void RestoreRoomEnergy(int amount)
+    {
+        currentEnergy = IsAvailable
+            ? Mathf.Clamp(amount, 0, MaxEnergy)
+            : 0;
+    }
+
     public void SetGainBlocked(object source, bool blocked)
     {
         if (source == null)

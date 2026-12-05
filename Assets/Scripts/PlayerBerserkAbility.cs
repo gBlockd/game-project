@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,8 +13,8 @@ public class PlayerBerserkAbility : MonoBehaviour
     private PlayerControlLock controlLock;
     private PlayerSpriteTint tint;
     private PlayerCapabilities capabilities;
-    private Coroutine routine;
     private PlayerCombat combat;
+    private float remainingTime;
 
     public bool IsActive { get; private set; }
     public bool IsAvailable => capabilities != null &&
@@ -79,36 +78,60 @@ public class PlayerBerserkAbility : MonoBehaviour
     public bool TryStartBerserk()
     {
         if (!isActiveAndEnabled || !IsAvailable || IsActive || health.IsDead || combat == null ||
-            (controlLock != null && controlLock.IsInputLocked) || berserkDuration <= 0f)
+            (controlLock != null && controlLock.IsInputLocked) ||
+            !(berserkDuration > 0f) || float.IsInfinity(berserkDuration))
             return false;
         if (!energy.TryConsumeCharge())
             return false;
 
+        BeginEffect(berserkDuration);
+        return true;
+    }
+
+    private void BeginEffect(float duration)
+    {
+        remainingTime = duration;
         IsActive = true;
         combat.SetRangedMeleeForced(this, true);
         combat.SetProjectileBlocked(this, true);
         energy.SetGainBlocked(this, true);
-        tint.SetBerserk(berserkColor);
-        routine = StartCoroutine(BerserkRoutine(berserkDuration));
-        return true;
+        if (tint != null)
+            tint.SetBerserk(berserkColor);
     }
 
-    private IEnumerator BerserkRoutine(float duration)
+    private void Update()
     {
-        yield return new WaitForSeconds(duration);
-        FinishBerserk();
+        if (!IsActive)
+            return;
+        if (health.IsDead || !IsAvailable)
+        {
+            CancelBerserk();
+            return;
+        }
+        if (controlLock != null && controlLock.HasLock(PlayerControlLock.Reason.SceneTransition))
+            return;
+
+        remainingTime -= Time.deltaTime;
+        if (remainingTime <= 0f)
+            CancelBerserk();
+    }
+
+    internal float CaptureRoomState() => IsActive ? remainingTime : 0f;
+
+    internal void RestoreRoomState(float duration)
+    {
+        CancelBerserk();
+        if (!isActiveAndEnabled || !IsAvailable || health.IsDead || combat == null ||
+            !(duration > 0f) || float.IsInfinity(duration))
+            return;
+
+        // Restore the effect without spending a second charge or restarting its duration.
+        BeginEffect(duration);
     }
 
     public void CancelBerserk()
     {
-        if (routine != null)
-            StopCoroutine(routine);
-        FinishBerserk();
-    }
-
-    private void FinishBerserk()
-    {
-        routine = null;
+        remainingTime = 0f;
         if (!IsActive)
             return;
         IsActive = false;

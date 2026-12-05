@@ -300,6 +300,29 @@ public class PlayerMovement : MonoBehaviour
         motion.BeginKnockback(knockbackVelocity, damageKnockbackMoveDuration,
             damageKnockbackDecay, RefreshHeldHorizontalInput);
     }
+    internal void CaptureRoomResources(
+        out float flightTime,
+        out int dashCharges)
+    {
+        flightTime = locomotion.CurrentFlightTime;
+        dashCharges = currentDashCharges;
+    }
+
+    internal void RestoreRoomResources(
+        float flightTime,
+        int dashCharges)
+    {
+        locomotion.RestoreFlightTime(
+            flightTime,
+            maxFlightTime
+        );
+
+        currentDashCharges = Mathf.Clamp(
+            dashCharges,
+            0,
+            Mathf.Max(0, maxDashCharges)
+        );
+    }
 
     private void RefreshHeldHorizontalInput()
     {

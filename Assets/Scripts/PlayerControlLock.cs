@@ -36,6 +36,12 @@ public class PlayerControlLock : MonoBehaviour
 
     public bool IsFrozen =>
         (activeLocks & ~Reason.Pause) != Reason.None;
+    
+    public bool HasLock(Reason reason)
+    {
+        return reason != Reason.None &&
+            (activeLocks & reason) == reason;
+    }
 
     private void Awake()
     {

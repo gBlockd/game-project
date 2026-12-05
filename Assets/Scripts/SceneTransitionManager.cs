@@ -21,6 +21,7 @@ public class SceneTransitionManager : MonoBehaviour
         public PlayerHealth Source;
         public ScreenFader Fader;
         public float DeathDelay, BlackDelay;
+        public PlayerRoomState RoomState;
     }
 
     private Request active;
@@ -233,6 +234,12 @@ public class SceneTransitionManager : MonoBehaviour
         if (respawn && GameStateManager.Instance != null)
             GameStateManager.Instance.ClearKilledEnemies();
 
+        if (request.Kind == LoadKind.Room)
+        {
+            request.RoomState =
+                PlayerRoomState.Capture(request.Source);
+        }
+
         awaitingScene = true;
         AsyncOperation operation = BeginLoad(request.SceneName);
         if (operation == null)
@@ -378,9 +385,16 @@ public class SceneTransitionManager : MonoBehaviour
         if (restoreVitals)
         {
             player.ResetToFullHealth();
-            PlayerEnergy energy = player.GetComponent<PlayerEnergy>();
+
+            PlayerEnergy energy =
+                player.GetComponent<PlayerEnergy>();
+
             if (energy != null)
-                energy.FillEnergyToMax();
+                energy.RestoreRoomEnergy(0);
+        }
+        else
+        {
+            request.RoomState?.Restore(player);
         }
     }
 
