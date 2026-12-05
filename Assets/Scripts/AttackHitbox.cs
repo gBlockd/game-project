@@ -81,6 +81,11 @@ public class AttackHitbox : MonoBehaviour
         }
     }
 
+    public void ReportSweptContact(Collider2D other)
+    {
+        TryInteract(other);
+    }
+
     private void TryInteract(Collider2D other)
     {
         if (other == null)
