@@ -209,7 +209,7 @@ public class PlayerMovement : MonoBehaviour
 
             if (mustCancel)
             {
-                motion.InterruptDash(dashCooldown);
+                motion.Cancel();
                 locomotion?.SetHorizontalSpeed(0f);
                 dashUsedEnergy = false;
             }
