@@ -1,88 +1,53 @@
+
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// Handles visual damage feedback for an enemy by briefly changing its color.
-/// 
-/// When Flash() is called:
-/// - the enemy's sprite color is set to a flash color,
-/// - after a short duration, it returns to its current base color,
-/// - any ongoing flash is interrupted and restarted.
-/// </summary>
+[RequireComponent(typeof(EnemySpriteTint))]
 public class EnemyDamageFlash : MonoBehaviour
 {
     [Header("Flash Settings")]
     public Color flashColor = Color.white;
     public float flashDuration = 0.1f;
 
-    // Cached reference to the sprite renderer used for color changes.
-    private SpriteRenderer spriteRenderer;
-
-    // Cached reference to the mark state, if this enemy can be marked.
-    private EnemyMark enemyMark;
-
-    // Stores the original color of the sprite before any flash occurs.
-    private Color originalColor;
-
-    // Tracks the currently running flash coroutine to prevent overlap.
+    private EnemySpriteTint tint;
     private Coroutine flashCoroutine;
 
-    /// <summary>
-    /// Caches the SpriteRenderer and records the original color.
-    /// </summary>
     private void Awake()
     {
-        spriteRenderer = GetComponent<SpriteRenderer>();
-        enemyMark = GetComponent<EnemyMark>();
-
-        if (spriteRenderer != null)
-        {
-            originalColor = spriteRenderer.color;
-        }
+        tint = GetComponent<EnemySpriteTint>();
     }
 
-    /// <summary>
-    /// Triggers the damage flash effect.
-    /// 
-    /// If a flash is already in progress, it is stopped and restarted
-    /// so that rapid hits still produce a consistent visual response.
-    /// </summary>
     public void Flash()
     {
-        if (spriteRenderer == null)
+        if (!isActiveAndEnabled || tint == null)
             return;
 
         if (flashCoroutine != null)
-        {
             StopCoroutine(flashCoroutine);
-        }
 
-        flashCoroutine = StartCoroutine(FlashRoutine());
+        flashCoroutine = StartCoroutine(
+            FlashRoutine()
+        );
     }
 
-    /// <summary>
-    /// Coroutine that handles the flash timing:
-    /// - sets the sprite to the flash color,
-    /// - waits for the configured duration,
-    /// - restores the correct unflashed color.
-    /// </summary>
     private IEnumerator FlashRoutine()
     {
-        spriteRenderer.color = flashColor;
+        tint.SetDamage(flashColor);
 
         yield return new WaitForSeconds(flashDuration);
 
-        spriteRenderer.color = GetRestoredColor();
+        tint.SetDamage(null);
         flashCoroutine = null;
     }
 
-    private Color GetRestoredColor()
+    private void OnDisable()
     {
-        if (enemyMark != null && enemyMark.IsMarked)
-        {
-            return enemyMark.MarkColor;
-        }
+        if (flashCoroutine != null)
+            StopCoroutine(flashCoroutine);
 
-        return originalColor;
+        flashCoroutine = null;
+
+        if (tint != null)
+            tint.SetDamage(null);
     }
 }
