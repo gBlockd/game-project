@@ -20,7 +20,6 @@ namespace Faith.Tests
         {
             api = TypeOf("SaveSystem");
             ownsSlot = false;
-            // Never use the three real UI slots or reuse an existing recovery file.
             for (int i = 0; i < 30; i++)
             {
                 slot = 1000000 + (BitConverter.ToInt32(Guid.NewGuid().ToByteArray(), 0) & 0x3fffffff);
@@ -91,6 +90,35 @@ namespace Faith.Tests
             object[] args = { slot, "RegressionRoom", 100, null };
             Assert.That(Call<bool>(api, "TryCreateNewSlot", args), Is.False);
             Assert.That(File.ReadAllText(path), Is.EqualTo(damaged));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InterruptedWriteDoesNotPreventFutureSaves(
+            bool validTemporaryFile)
+        {
+            object data = CreateSlot();
+            string original = File.ReadAllText(path);
+
+            File.WriteAllText(
+                path + ".tmp",
+                validTemporaryFile ? original : "{"
+            );
+
+            Assert.That(Load(out var loaded), Is.EqualTo("Loaded"));
+
+            Set(loaded, "flightUnlocked", true);
+
+            Assert.That(
+                Call<bool>(api, "TrySaveSlot", loaded),
+                Is.True
+            );
+
+            Assert.That(Load(out var updated), Is.EqualTo("Loaded"));
+            Assert.That(Get<bool>(updated, "flightUnlocked"), Is.True);
+
+            Assert.That(File.Exists(path + ".tmp"), Is.False);
+            Assert.That(File.ReadAllText(path + ".bak"), Is.EqualTo(original));
         }
 
         [Test]

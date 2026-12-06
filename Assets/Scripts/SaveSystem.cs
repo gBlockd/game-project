@@ -149,6 +149,12 @@ public static class SaveSystem
             string path = GetSaveFilePath(data.slotIndex);
             tempPath = path + ".tmp";
             Directory.CreateDirectory(Application.persistentDataPath);
+
+            if (!createNew && ExistsStrict(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+
             byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(data, true));
 
             using (FileStream stream = new FileStream(tempPath, FileMode.CreateNew,
