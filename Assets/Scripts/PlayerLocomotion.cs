@@ -54,6 +54,7 @@ public sealed class PlayerLocomotion
             LastGroundedPosition = position;
             hasStartedJump = false;
             isInFlightMode = false;
+            wasGliding = false;
             coyoteTimeCounter = coyoteDuration;
         }
         else
@@ -176,12 +177,25 @@ public sealed class PlayerLocomotion
         );
     }
 
-    private void ApplyJump(Settings settings, bool jumpPressed, bool flightTakesPriority)
+    private void ApplyJump(
+        Settings settings,
+        bool jumpPressed,
+        bool flightTakesPriority)
     {
-        if (!jumpPressed || flightTakesPriority || (!IsGrounded && coyoteTimeCounter <= 0f))
+        if (!jumpPressed ||
+            flightTakesPriority ||
+            (!IsGrounded && coyoteTimeCounter <= 0f))
+        {
             return;
-        rb.linearVelocity = new Vector2(rb.linearVelocity.x, settings.JumpSpeed);
+        }
+
+        rb.linearVelocity = new Vector2(
+            rb.linearVelocity.x,
+            settings.JumpSpeed
+        );
+
         hasStartedJump = true;
+        IsGrounded = false;
         coyoteTimeCounter = 0f;
     }
 
@@ -195,8 +209,15 @@ public sealed class PlayerLocomotion
             if (flyHeld)
             {
                 isInFlightMode = true;
-                rb.linearVelocity = new Vector2(rb.linearVelocity.x, settings.GroundTakeoffSpeed);
+                IsGrounded = false;
+                coyoteTimeCounter = 0f;
+
+                rb.linearVelocity = new Vector2(
+                    rb.linearVelocity.x,
+                    settings.GroundTakeoffSpeed
+                );
             }
+
             return;
         }
 

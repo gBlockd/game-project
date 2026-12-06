@@ -21,9 +21,6 @@ public class PlayerMovement : MonoBehaviour
 
     [Header("Ground Check")]
     public Collider2D bodyCollider;
-    public float groundCheckDistance = 0.08f;
-    public float groundCheckHeight = 0.06f;
-    [Range(0.1f, 1f)] public float groundCheckWidthMultiplier = 0.9f;
     public LayerMask groundLayer;
 
     [Header("Wall Check")]
@@ -334,40 +331,6 @@ public class PlayerMovement : MonoBehaviour
             SetHorizontalInput(action.ReadValue<float>());
     }
 
-    private void Update()
-    {
-        bool grounded = PlayerGroundProbe.IsGrounded(
-            bodyCollider,
-            GetProbeSettings()
-        );
-
-        bool landed = locomotion.ObserveGround(
-            grounded,
-            transform.position,
-            coyoteTimeDuration,
-            Time.deltaTime,
-            maxFlightTime
-        );
-
-        if (landed)
-        {
-            currentDashCharges = Mathf.Max(0, maxDashCharges);
-        }
-
-        if (IsMovementDisabled || InputLocked)
-        {
-            jumpPressed = false;
-            dashPressed = false;
-            return;
-        }
-
-        if (dashPressed)
-        {
-            dashPressed = false;
-            TryBeginDash();
-        }
-    }
-
 
     private void TryBeginDash()
     {
@@ -434,9 +397,45 @@ public class PlayerMovement : MonoBehaviour
     }
 
 
+
     private void FixedUpdate()
     {
-        if (IsMovementDisabled || motion.IsDashing)
+        if (controlLock != null && controlLock.IsFrozen)
+            return;
+
+        bool grounded = PlayerGroundProbe.IsGrounded(
+            bodyCollider,
+            GetProbeSettings()
+        );
+
+        bool landed = locomotion.ObserveGround(
+            grounded,
+            transform.position,
+            coyoteTimeDuration,
+            Time.fixedDeltaTime,
+            maxFlightTime
+        );
+
+        if (landed)
+        {
+            currentDashCharges =
+                Mathf.Max(0, maxDashCharges);
+        }
+
+        if (IsMovementDisabled || InputLocked)
+        {
+            jumpPressed = false;
+            dashPressed = false;
+            return;
+        }
+
+        if (dashPressed)
+        {
+            dashPressed = false;
+            TryBeginDash();
+        }
+
+        if (motion.IsDashing)
             return;
 
         locomotion.Step(
@@ -457,9 +456,6 @@ public class PlayerMovement : MonoBehaviour
     {
         return new PlayerGroundProbe.Settings
         {
-            GroundDistance = groundCheckDistance,
-            GroundHeight = groundCheckHeight,
-            GroundWidthMultiplier = groundCheckWidthMultiplier,
             WallDistance = wallCheckDistance,
             WallHeightMultiplier = wallCheckHeightMultiplier,
             GroundLayer = groundLayer

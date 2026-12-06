@@ -4,17 +4,8 @@ public static class PlayerGroundProbe
 {
     public struct Settings
     {
-        public float GroundDistance, GroundHeight, GroundWidthMultiplier;
         public float WallDistance, WallHeightMultiplier;
         public LayerMask GroundLayer;
-    }
-
-    private static void GetGroundBox(Bounds bounds, Settings settings,
-        out Vector2 center, out Vector2 size)
-    {
-        size = new Vector2(bounds.size.x * settings.GroundWidthMultiplier,
-            settings.GroundHeight);
-        center = new Vector2(bounds.center.x, bounds.min.y - settings.GroundDistance);
     }
 
     private static void GetWallBox(Bounds bounds, Settings settings, int direction,
@@ -28,12 +19,28 @@ public static class PlayerGroundProbe
         center = new Vector2(x, bounds.center.y);
     }
 
-    public static bool IsGrounded(Collider2D body, Settings settings)
+    public static bool IsGrounded(
+    Collider2D body,
+    Settings settings)
     {
-        if (body == null)
+        if (body == null || !body.enabled)
             return false;
-        GetGroundBox(body.bounds, settings, out Vector2 center, out Vector2 size);
-        return Physics2D.OverlapBox(center, size, 0f, settings.GroundLayer);
+
+        Rigidbody2D rb = body.attachedRigidbody;
+
+        if (rb == null || !rb.simulated)
+            return false;
+
+        if (rb.linearVelocity.y > 0.1f)
+            return false;
+
+        ContactFilter2D filter = new ContactFilter2D();
+
+        filter.useTriggers = false;
+        filter.SetLayerMask(settings.GroundLayer);
+        filter.SetNormalAngle(45f, 135f);
+
+        return body.IsTouching(filter);
     }
 
     public static bool IsAgainstWall(Collider2D body, Settings settings, int direction)
@@ -49,12 +56,9 @@ public static class PlayerGroundProbe
         if (body == null)
             return;
         Bounds bounds = body.bounds;
-        GetGroundBox(bounds, settings, out Vector2 groundCenter, out Vector2 groundSize);
         GetWallBox(bounds, settings, -1, out Vector2 leftCenter, out Vector2 leftSize);
         GetWallBox(bounds, settings, 1, out Vector2 rightCenter, out Vector2 rightSize);
 
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireCube(groundCenter, groundSize);
         Gizmos.color = Color.red;
         Gizmos.DrawWireCube(leftCenter, leftSize);
         Gizmos.DrawWireCube(rightCenter, rightSize);
