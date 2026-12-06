@@ -3243,15 +3243,10 @@ PrefabInstance:
       propertyPath: jumpSpeed
       value: 17
       objectReference: {fileID: 0}
-    m_RemovedComponents:
-    - {fileID: -1265555031157248700, guid: a75183c05d0fee54d9313708eddef384, type: 3}
-    m_RemovedGameObjects:
-    - {fileID: 7445132149322364290, guid: a75183c05d0fee54d9313708eddef384, type: 3}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 3726930671731581257, guid: a75183c05d0fee54d9313708eddef384, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1583313518}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a75183c05d0fee54d9313708eddef384, type: 3}
 --- !u!1001 &1098746165
 PrefabInstance:
@@ -4472,22 +4467,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3160480298873653045, guid: a75183c05d0fee54d9313708eddef384, type: 3}
   m_PrefabInstance: {fileID: 1091771468}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1583313518
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 932036846}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8ae3eefc72fa80b4c9c04b17240e48d1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerUpgradeFeedback
-  freezeDuration: 1.5
-  flashColor: {r: 0, g: 1, b: 0, a: 1}
-  flashCount: 3
-  flashInterval: 0.25
 --- !u!114 &1583313519 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5908522845479179198, guid: a75183c05d0fee54d9313708eddef384, type: 3}
@@ -5666,10 +5645,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 518525779}
     m_Modifications:
-    - target: {fileID: 965753682662087728, guid: 351893592796eb747a2f7c06506ff312, type: 3}
-      propertyPath: pickupId
-      value: FlightUnlock
-      objectReference: {fileID: 0}
     - target: {fileID: 984402724608579644, guid: 351893592796eb747a2f7c06506ff312, type: 3}
       propertyPath: m_Name
       value: Flight Unlock

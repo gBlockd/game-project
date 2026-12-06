@@ -20,16 +20,12 @@ public sealed class PlayerLocomotion
 
     public bool IsGrounded { get; private set; }
     public float CurrentFlightTime { get; private set; }
-    public Vector2 LastGroundedPosition { get; private set; }
 
     public PlayerLocomotion(
         Rigidbody2D rb,
-        Vector2 initialPosition,
         float initialFlightTime)
     {
         this.rb = rb;
-
-        LastGroundedPosition = initialPosition;
 
         CurrentFlightTime = Mathf.Max(
             0f,
@@ -40,7 +36,6 @@ public sealed class PlayerLocomotion
 
     public bool ObserveGround(
         bool grounded,
-        Vector2 position,
         float coyoteDuration,
         float deltaTime,
         float maxFlightTime)
@@ -51,7 +46,6 @@ public sealed class PlayerLocomotion
 
         if (grounded)
         {
-            LastGroundedPosition = position;
             hasStartedJump = false;
             isInFlightMode = false;
             wasGliding = false;

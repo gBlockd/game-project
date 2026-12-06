@@ -78,13 +78,8 @@ public class PlayerMovement : MonoBehaviour
     public int MaxDashCharges => maxDashCharges;
     public bool HasFlightAbility => hasFlightAbility;
     public bool HasDashAbility => hasDashAbility;
-    public bool HasGlideAbility => hasGlideAbility;
-    public bool HasDiveAbility => hasDiveAbility;
-    public bool HasEnergyDashAbility => hasEnergyDashAbility;
     public int FacingDirection => facingDirection;
     public bool IsMovementDisabled => motion != null && motion.IsKnockback;
-    public Vector2 LastGroundedPosition => locomotion != null
-        ? locomotion.LastGroundedPosition : (Vector2)transform.position;
 
     private bool InputLocked => controlLock != null && controlLock.IsInputLocked;
 
@@ -98,7 +93,6 @@ public class PlayerMovement : MonoBehaviour
         motion = new PlayerMotionOverride(this, rb);
         locomotion = new PlayerLocomotion(
             rb,
-            transform.position,
             maxFlightTime
         );
 
@@ -410,7 +404,6 @@ public class PlayerMovement : MonoBehaviour
 
         bool landed = locomotion.ObserveGround(
             grounded,
-            transform.position,
             coyoteTimeDuration,
             Time.fixedDeltaTime,
             maxFlightTime

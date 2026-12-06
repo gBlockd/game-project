@@ -239,8 +239,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 77a547e01ed3fe7419ff89b95aa9b16e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameStateManager
-  currentHealth: 100
-  maxHealth: 100
+  startingCurrentHealth: 100
+  startingMaxHealth: 100
 --- !u!114 &8881707822719376511
 MonoBehaviour:
   m_ObjectHideFlags: 0

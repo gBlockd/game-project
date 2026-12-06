@@ -43,7 +43,6 @@ public class PlayerAttack : MonoBehaviour
 
     // Set when attack input is received, then consumed in Update().
     private bool attackPressed;
-    private bool rangedMeleePressed;
 
     // Prevents attacks from being started while the current attack/cooldown is active.
     private bool canAttack = true;
@@ -71,7 +70,6 @@ public class PlayerAttack : MonoBehaviour
     public void ClearInputState()
     {
         attackPressed = false;
-        rangedMeleePressed = false;
     }
 
     /// <summary>
@@ -126,20 +124,6 @@ public class PlayerAttack : MonoBehaviour
     }
 
     /// <summary>
-    /// Optional debug shortcut for firing ranged melee directly.
-    ///
-    /// This can be removed once the mode switch flow is fully wired.
-    /// </summary>
-    /// <param name="context">Input callback context from the new Input System.</param>
-    public void OnRangedMelee(InputAction.CallbackContext context)
-    {
-        if (context.started)
-        {
-            rangedMeleePressed = true;
-        }
-    }
-
-    /// <summary>
     /// Checks for queued attack inputs and starts whichever attacks are allowed.
     /// 
     /// Each input flag is cleared after being processed so each press only
@@ -166,13 +150,6 @@ public class PlayerAttack : MonoBehaviour
 
         if (attackPressed)
             TryPerformCurrentAttackMode();
-
-        if (rangedMeleePressed &&
-            canRangedMelee &&
-            combat.CanUseRangedMelee)
-        {
-            StartCoroutine(PerformRangedMeleeAttack());
-        }
 
         ClearInputState();
     }

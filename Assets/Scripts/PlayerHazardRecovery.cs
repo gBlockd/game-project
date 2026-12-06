@@ -8,7 +8,6 @@ public class PlayerHazardRecovery : MonoBehaviour
     public float recoveryPauseDuration = 1f;
 
     private PlayerHealth playerHealth;
-    private PlayerMovement playerMovement;
     private PlayerControlLock controlLock;
     private bool isRecovering;
 
@@ -21,7 +20,6 @@ public class PlayerHazardRecovery : MonoBehaviour
     private void Awake()
     {
         playerHealth = GetComponent<PlayerHealth>();
-        playerMovement = GetComponent<PlayerMovement>();
         controlLock = GetComponent<PlayerControlLock>();
 
         currentRecoveryPosition = transform.position;
@@ -101,19 +99,6 @@ public class PlayerHazardRecovery : MonoBehaviour
         }
 
         transform.position = returnPosition;
-
-        Rigidbody2D rb = GetComponent<Rigidbody2D>();
-
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
-        }
-
-        if (playerMovement != null)
-        {
-            playerMovement.ResetMomentum();
-        }
 
         UnfreezePlayer();
 

@@ -300,16 +300,10 @@ public class PairedProjectileChargerEnemy : MonoBehaviour
         if (defeated == firstHealth)
         {
             firstDefeated = true;
-
-            if (first != null)
-                first.StopForDefeat();
         }
         else if (defeated == secondHealth)
         {
             secondDefeated = true;
-
-            if (second != null)
-                second.StopForDefeat();
         }
         else
         {

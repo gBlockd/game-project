@@ -2388,10 +2388,6 @@ PrefabInstance:
       propertyPath: enemyId
       value: Miniboss
       objectReference: {fileID: 0}
-    - target: {fileID: 339183695456283362, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
-      propertyPath: encounterDoorIdOnDeath
-      value: Fight_01
-      objectReference: {fileID: 0}
     - target: {fileID: 2417376301659468123, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
       propertyPath: m_LocalPosition.x
       value: 9

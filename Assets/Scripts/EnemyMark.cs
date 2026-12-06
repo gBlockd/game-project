@@ -13,7 +13,6 @@ public class EnemyMark : MonoBehaviour
     private Coroutine markCoroutine;
 
     public bool IsMarked => isMarked;
-    public Color MarkColor => markColor;
 
     private void Awake()
     {

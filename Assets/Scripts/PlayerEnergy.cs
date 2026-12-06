@@ -87,12 +87,6 @@ public class PlayerEnergy : MonoBehaviour
         currentEnergy = (int)Math.Min(MaxEnergy, (long)CurrentEnergy + amount);
     }
 
-    public void FillEnergyToMax()
-    {
-        if (IsAvailable)
-            currentEnergy = MaxEnergy;
-    }
-
     public bool TryConsumeEnergy(int amount)
     {
         if (!IsAvailable || amount <= 0 || CurrentEnergy < amount)

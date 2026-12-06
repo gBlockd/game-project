@@ -6,7 +6,6 @@ using UnityEngine;
 /// On contact with the player:
 /// - deals damage,
 /// - triggers hazard recovery,
-/// - sends the player back to their last grounded position after a brief pause.
 /// </summary>
 public class SpikeHazard : MonoBehaviour
 {

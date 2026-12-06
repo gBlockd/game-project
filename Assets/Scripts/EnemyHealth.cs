@@ -58,11 +58,6 @@ public class EnemyHealth : MonoBehaviour
         return true;
     }
 
-    public void TakeDamage(int amount)
-    {
-        TryTakeDamage(amount);
-    }
-
     public void Heal(int amount)
     {
         currentHealth += amount;

@@ -116,7 +116,6 @@ public class PlayerControlLock : MonoBehaviour
         if (movement != null)
         {
             movementWasEnabled = movement.enabled;
-            movement.ResetMomentum();
             movement.enabled = false;
         }
 

@@ -10,9 +10,6 @@ public class AbilityPickup : MonoBehaviour
     [Header("Ability")]
     public PlayerAbilityType abilityType;
 
-    [Header("Pickup")]
-    public string pickupId;
-
     private void Start()
     {
         GameStateManager state = GameStateManager.Instance;

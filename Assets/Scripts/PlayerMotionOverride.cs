@@ -8,7 +8,6 @@ public sealed class PlayerMotionOverride
     {
         None,
         Dash,
-        DashCooldown,
         Knockback
     }
 
@@ -21,13 +20,6 @@ public sealed class PlayerMotionOverride
 
     private double dashReadyTime;
     private float activeDashCooldown;
-
-    public Phase CurrentPhase =>
-        activePhase != Phase.None
-            ? activePhase
-            : IsDashOnCooldown
-                ? Phase.DashCooldown
-                : Phase.None;
 
     public bool IsDashing =>
         activePhase == Phase.Dash;

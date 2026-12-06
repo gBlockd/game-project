@@ -74,7 +74,6 @@ public class ProjectileChargerEnemy : MonoBehaviour, IContactDamagePolicy
     [Header("Projectiles")]
     public GameObject projectilePrefab;
     public GameObject dashProjectilePrefab;
-    public GameObject shiftingProjectilePrefab;
     public Transform projectileSpawnPoint;
     public float projectileSpreadAngle = 20f;
 
@@ -237,16 +236,6 @@ public class ProjectileChargerEnemy : MonoBehaviour, IContactDamagePolicy
             ActivateExternally();
     }
 
-    public void ForceOrbitPattern()
-    {
-        if (externallyControlled || isEnraged || IsDefeated)
-            return;
-        CancelCurrentAction();
-        completedDashCount = dashesBeforeOrbitPattern;
-        dashTimer = dashInterval;
-        currentPattern = AttackPattern.OrbitPattern;
-    }
-
     private IEnumerator RunDash()
     {
         yield return executor.Dash(player, GetDashSettings(), GetShotSettings(),
@@ -277,7 +266,6 @@ public class ProjectileChargerEnemy : MonoBehaviour, IContactDamagePolicy
         }
     }
 
-    // Existing public API is retained for paired orchestration and compatibility.
     public void ActivateExternally()
     {
         if (isActive)
@@ -323,16 +311,6 @@ public class ProjectileChargerEnemy : MonoBehaviour, IContactDamagePolicy
         {
             yield return RunOrbit();
         }
-    }
-
-    public void SetEnraged(bool enraged) => isEnraged = enraged;
-    public void SetOrbitStartAngleDegrees(float angleDegrees) => orbitStartAngleDegrees = angleDegrees;
-    public void SetOrbitClockwise(bool clockwise) => orbitClockwise = clockwise;
-
-    public void SetCircleTargetOffset(Vector2 offset)
-    {
-        if (offset.sqrMagnitude >= 0.0001f)
-            currentTargetOffset = offset.normalized * circleRadius;
     }
 
     // Enrage is a decision and health transition, not an orbit implementation.

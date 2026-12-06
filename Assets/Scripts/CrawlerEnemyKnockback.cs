@@ -14,7 +14,6 @@ using UnityEngine;
 public class CrawlerEnemyKnockback :
     MonoBehaviour, IEnemyKnockback
 {
-    private const float PreviousPostKnockbackFreezeDuration = 0.15f;
     private const float DefaultPostKnockbackFreezeDuration = 0.35f;
 
     [Header("Knockback")]
@@ -27,11 +26,6 @@ public class CrawlerEnemyKnockback :
 
     private void Awake()
     {
-        if (Mathf.Approximately(postKnockbackFreezeDuration, PreviousPostKnockbackFreezeDuration))
-        {
-            postKnockbackFreezeDuration = DefaultPostKnockbackFreezeDuration;
-        }
-
         crawlerEnemy = GetComponent<CrawlerEnemy>();
     }
 

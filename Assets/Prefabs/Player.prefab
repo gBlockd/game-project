@@ -48,7 +48,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AttackHitbox
   damage: 10
   markedBonusDamage: 10
-  playerProjectileAttack: {fileID: 7302288365732183627}
 --- !u!212 &4967264496592847740
 SpriteRenderer:
   serializedVersion: 2
@@ -559,9 +558,6 @@ MonoBehaviour:
   flightAcceleration: 60
   maxRiseSpeed: 10
   bodyCollider: {fileID: 0}
-  groundCheckDistance: 0.08
-  groundCheckHeight: 0.06
-  groundCheckWidthMultiplier: 0.9
   groundLayer:
     serializedVersion: 2
     m_Bits: 8
@@ -689,9 +685,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerEnergy
   energyPerCharge: 100
   maxCharges: 1
-  meleeHitEnergy: 5
-  projectileHitEnergy: 3
-  markedComboBonusEnergy: 3
 --- !u!114 &-6204427946646956773
 MonoBehaviour:
   m_ObjectHideFlags: 0

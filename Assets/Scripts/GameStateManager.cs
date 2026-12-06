@@ -1,21 +1,16 @@
 using System;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 public class GameStateManager : MonoBehaviour
 {
     public static GameStateManager Instance { get; private set; }
 
     [Header("Starting Player Health")]
-    [FormerlySerializedAs("currentHealth")]
     [SerializeField] private int startingCurrentHealth = 100;
-    [FormerlySerializedAs("maxHealth")]
     [SerializeField, Min(1)] private int startingMaxHealth = 100;
 
     [Header("Initial Abilities (Direct Scene Startup)")]
-    [FormerlySerializedAs("flightUnlocked")]
     [SerializeField] private bool startWithFlightUnlocked;
-    [FormerlySerializedAs("dashUnlocked")]
     [SerializeField] private bool startWithDashUnlocked;
 
     private readonly RunProgressionState progression =
@@ -31,10 +26,6 @@ public class GameStateManager : MonoBehaviour
 
     public int ActiveSaveSlotIndex => activeSaveSlotIndex;
     public bool HasActiveSaveSlot => activeSaveSlotIndex > 0;
-    public bool HasFlightAbility =>
-        Capabilities.Has(PlayerCapability.Flight);
-    public bool HasDashAbility =>
-        Capabilities.Has(PlayerCapability.Dash);
     public bool HasInitialSpawn => progression.HasInitialSpawn;
     public string InitialSpawnSceneName => progression.InitialSpawnSceneName;
     public Vector3 InitialSpawnPosition => progression.InitialSpawnPosition;
@@ -196,16 +187,9 @@ public class GameStateManager : MonoBehaviour
         life.SetHealth(newCurrentHealth, progression.MaxHealth);
     }
 
-    public void ResetHealthToFull()
-    {
-        life.SetHealth(progression.MaxHealth, progression.MaxHealth);
-    }
-
     public void RegisterKilledEnemy(string enemyId) => life.RegisterKilledEnemy(enemyId);
     public bool IsEnemyKilled(string enemyId) => life.IsEnemyKilled(enemyId);
     public void ClearKilledEnemies() => life.ClearKilledEnemies();
-    public void UnlockFlight() => UnlockAbility(PlayerAbilityType.Flight);
-    public void UnlockDash() => UnlockAbility(PlayerAbilityType.Dash);
     public void UnlockAbility(PlayerAbilityType abilityType)
     {
         progression.UnlockAbility(abilityType);

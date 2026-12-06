@@ -7484,10 +7484,6 @@ PrefabInstance:
     m_TransformParent: {fileID: 992624511}
     m_Modifications:
     - target: {fileID: 965753682662087728, guid: 351893592796eb747a2f7c06506ff312, type: 3}
-      propertyPath: pickupId
-      value: DashUnlock
-      objectReference: {fileID: 0}
-    - target: {fileID: 965753682662087728, guid: 351893592796eb747a2f7c06506ff312, type: 3}
       propertyPath: abilityType
       value: 1
       objectReference: {fileID: 0}
