@@ -1,0 +1,12 @@
+{
+  "name": "Faith.Tests.PlayMode",
+  "references": [
+    "Faith.Tests.Shared"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "autoReferenced": false
+}

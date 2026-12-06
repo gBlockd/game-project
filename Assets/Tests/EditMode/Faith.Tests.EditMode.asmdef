@@ -1,0 +1,14 @@
+{
+  "name": "Faith.Tests.EditMode",
+  "references": [
+    "Faith.Tests.Shared"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "autoReferenced": false
+}
