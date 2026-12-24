@@ -14,6 +14,7 @@ public class PlayerHazardRecovery : MonoBehaviour
     private Vector2 currentRecoveryPosition;
 
     public bool IsRecovering => isRecovering;
+    public Vector2 RecoveryPosition => currentRecoveryPosition;
 
     public event System.Action HazardRecoveryStarted;
 

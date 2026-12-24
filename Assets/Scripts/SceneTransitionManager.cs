@@ -231,8 +231,6 @@ public class SceneTransitionManager : MonoBehaviour
             yield return RecoverFromFailedLoad(request);
             yield break;
         }
-        if (respawn && GameStateManager.Instance != null)
-            GameStateManager.Instance.ClearKilledEnemies();
 
         if (request.Kind == LoadKind.Room)
         {
@@ -297,14 +295,22 @@ public class SceneTransitionManager : MonoBehaviour
 
     private IEnumerator RecoverFromFailedLoad(Request request)
     {
-        Debug.LogError($"Could not complete scene load '{request.SceneName}'.", this);
-        if (request.Kind == LoadKind.Respawn)
-            SetVisible(request.Source, true);
-        else
-            Release(request.Source, ReasonFor(request));
+        Debug.LogError(
+            $"Could not complete scene load '{request.SceneName}'.",
+            this
+        );
 
-        if (request.Fader != null)
+        if (request.Kind == LoadKind.Respawn &&
+            request.Source != null)
+        {
+            ApplyArrival(request, request.Source);
+            SetVisible(request.Source, true);
+        }
+
+        if (request.Fader != null && pendingRespawn == null)
             yield return request.Fader.FadeFromBlack();
+
+        Release(request.Source, ReasonFor(request));
     }
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -359,8 +365,29 @@ public class SceneTransitionManager : MonoBehaviour
             else
             {
                 SpawnPoint spawn = FindInScene<SpawnPoint>(scene);
+
                 if (spawn != null)
+                {
                     position = spawn.transform.position;
+                }
+                else if (request.Kind == LoadKind.Respawn &&
+                         player == request.Source)
+                {
+                    PlayerHazardRecovery hazardRecovery =
+                        player.GetComponent<PlayerHazardRecovery>();
+
+                    if (hazardRecovery != null)
+                    {
+                        Vector2 safePosition =
+                            hazardRecovery.RecoveryPosition;
+
+                        position = new Vector3(
+                            safePosition.x,
+                            safePosition.y,
+                            position.z
+                        );
+                    }
+                }
             }
         }
 
