@@ -44,7 +44,6 @@ public class GameStateManager : MonoBehaviour
             PlayerCapability.Healing |
             PlayerCapability.Berserk |
             PlayerCapability.Projectile |
-            PlayerCapability.RangedMelee |
             PlayerCapability.ProjectileMark |
             PlayerCapability.MarkCombo |
             PlayerCapability.MarkCooldownRefresh |

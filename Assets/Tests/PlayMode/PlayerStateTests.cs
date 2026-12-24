@@ -32,7 +32,7 @@ namespace Faith.Tests
             touched = false;
             // The normal bootstrap supplies a manager even in the Test Runner's empty scene.
             // Never run a state-mutating test over a loaded gameplay scene or active save.
-            Assert.That(Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            Assert.That(Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include)
                 .Any(c => c != null && c.GetType() == TypeOf("PlayerHealth")), Is.False,
                 "Run PlayMode tests through Test Runner, not during a gameplay session.");
             manager = Get<Component>(TypeOf("GameStateManager"), "Instance");
@@ -45,7 +45,7 @@ namespace Faith.Tests
             originalProgression = Call(Get<object>(manager, "progression"), "CreateSaveData", -1);
             touched = true;
             Call(manager, "SetHealth", 60, 100);
-            SetCapabilities("Flight, Glide, Dive, Dash, Energy, EnergyDash, Healing, Berserk, Projectile, RangedMelee, ProjectileMark, MarkCombo, MarkCooldownRefresh, MarkEnergyBonus");
+            SetCapabilities("Flight, Glide, Dive, Dash, Energy, EnergyDash, Healing, Berserk, Projectile, ProjectileMark, MarkCombo, MarkCooldownRefresh, MarkEnergyBonus");
         }
 
         [UnityTearDown]
@@ -107,6 +107,62 @@ namespace Faith.Tests
             SetCapabilities("None");
             SetCapabilities("Energy");
             Assert.That(Get<int>(energy, "CurrentEnergy"), Is.Zero);
+        }
+
+        [Test]
+        public void RangedMeleeRequiresEnergyFundedBerserk()
+        {
+            var player = Player();
+            var energy = Part(player, "PlayerEnergy");
+            var berserk = Part(player, "PlayerBerserkAbility");
+            var combat = Part(player, "PlayerCombat");
+
+            Assert.That(
+                Get<bool>(combat, "IsRangedMeleeForced"),
+                Is.False
+            );
+
+            // Berserk cannot start without sufficient energy.
+            Assert.That(
+                Call<bool>(berserk, "TryStartBerserk"),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(combat, "IsRangedMeleeForced"),
+                Is.False
+            );
+
+            // Supply exactly one charge.
+            Call(energy, "AddEnergy",
+                Get<int>(energy, "EnergyPerCharge"));
+
+            Assert.That(
+                Call<bool>(berserk, "TryStartBerserk"),
+                Is.True
+            );
+
+            Assert.That(Get<int>(energy, "CurrentEnergy"), Is.Zero);
+            Assert.That(Get<bool>(berserk, "IsActive"), Is.True);
+            Assert.That(
+                Get<bool>(combat, "IsRangedMeleeForced"),
+                Is.True
+            );
+
+            Assert.That(Get<bool>(combat, "CanUseProjectile"), Is.False);
+            Assert.That(Get<bool>(energy, "CanGainEnergy"), Is.False);
+
+            // Ending berserk restores ordinary combat.
+            Call(berserk, "CancelBerserk");
+
+            Assert.That(Get<bool>(berserk, "IsActive"), Is.False);
+            Assert.That(
+                Get<bool>(combat, "IsRangedMeleeForced"),
+                Is.False
+            );
+
+            Assert.That(Get<bool>(combat, "CanUseProjectile"), Is.True);
+            Assert.That(Get<bool>(energy, "CanGainEnergy"), Is.True);
         }
 
         [Test]

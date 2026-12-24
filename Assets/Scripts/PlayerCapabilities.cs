@@ -14,7 +14,6 @@ public enum PlayerCapability
     Healing = 1 << 6,
     Berserk = 1 << 7,
     Projectile = 1 << 8,
-    RangedMelee = 1 << 9,
     ProjectileMark = 1 << 10,
     MarkCombo = 1 << 11,
     MarkCooldownRefresh = 1 << 12,

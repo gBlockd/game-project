@@ -47,10 +47,6 @@ public class PlayerCombat : MonoBehaviour
     public bool IsRangedMeleeForced =>
         rangedMeleeOverrides.Count > 0;
 
-    public bool CanUseRangedMelee =>
-        IsRangedMeleeForced ||
-        HasCapability(PlayerCapability.RangedMelee);
-
     public bool CanUseProjectile =>
         HasCapability(PlayerCapability.Projectile) &&
         projectileBlockers.Count == 0;

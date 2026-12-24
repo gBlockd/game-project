@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 /// 
 /// Responsibilities:
 /// - receives attack input from the Input System,
-/// - switches between close-range melee and ranged melee modes,
+/// - selects the attack type based on active combat overrides,
 /// - determines attack direction based on mouse position,
 /// - positions and rotates the close-range attack hitbox,
 /// - fires a short-lived ranged melee hitbox,
@@ -15,14 +15,6 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class PlayerAttack : MonoBehaviour
 {
-    public enum AttackMode
-    {
-        CloseMelee,
-        RangedMelee
-    }
-
-    [Header("Attack Mode")]
-    public AttackMode currentAttackMode = AttackMode.CloseMelee;
 
     [Header("Attack")]
     public GameObject attackHitboxObject;
@@ -75,8 +67,6 @@ public class PlayerAttack : MonoBehaviour
     /// <summary>
     /// Input System callback for the primary attack input.
     ///
-    /// The active attack mode decides whether this input performs close-range
-    /// melee or the ranged melee projectile attack. Berserk always forces ranged melee.
     /// </summary>
     /// <param name="context">Input callback context from the new Input System.</param>
     public void OnAttack(InputAction.CallbackContext context)
@@ -87,41 +77,6 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Input System callback for toggling between close-range and ranged melee modes.
-    /// Bind this to whichever mode-switch control you choose.
-    /// </summary>
-    /// <param name="context">Input callback context from the new Input System.</param>
-    public void OnToggleAttackMode(InputAction.CallbackContext context)
-    {
-        if (context.started)
-        {
-            ToggleAttackMode();
-        }
-    }
-
-
-    public void SetAttackMode(AttackMode attackMode)
-    {
-        if (attackMode == AttackMode.RangedMelee &&
-            (combat == null ||
-             !combat.HasCapability(PlayerCapability.RangedMelee)))
-        {
-            currentAttackMode = AttackMode.CloseMelee;
-            return;
-        }
-
-        currentAttackMode = attackMode;
-    }
-
-    public void ToggleAttackMode()
-    {
-        SetAttackMode(
-            currentAttackMode == AttackMode.CloseMelee
-                ? AttackMode.RangedMelee
-                : AttackMode.CloseMelee
-        );
-    }
 
     /// <summary>
     /// Checks for queued attack inputs and starts whichever attacks are allowed.
@@ -145,23 +100,15 @@ public class PlayerAttack : MonoBehaviour
             return;
         }
 
-        if (!combat.HasCapability(PlayerCapability.RangedMelee))
-            currentAttackMode = AttackMode.CloseMelee;
-
         if (attackPressed)
-            TryPerformCurrentAttackMode();
+            TryPerformAttack();
 
         ClearInputState();
     }
 
-    private void TryPerformCurrentAttackMode()
+    private void TryPerformAttack()
     {
-        bool useRangedMelee =
-            combat.IsRangedMeleeForced ||
-            (currentAttackMode == AttackMode.RangedMelee &&
-             combat.CanUseRangedMelee);
-
-        if (useRangedMelee)
+        if (combat.IsRangedMeleeForced)
         {
             if (canRangedMelee)
                 StartCoroutine(PerformRangedMeleeAttack());
