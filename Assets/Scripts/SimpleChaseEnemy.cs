@@ -27,6 +27,7 @@ public class SimpleChaseEnemy : MonoBehaviour, IFlyingEnemyMovement
     public float activationBurstAngleDegrees = 0f;
     public float activationBurstSpeed = 10f;
     public float activationBurstDeceleration = 25f;
+    [Min(0f)]
     public float aiStartDelay = 0.15f;
 
     [Header("Target")]
@@ -51,7 +52,6 @@ public class SimpleChaseEnemy : MonoBehaviour, IFlyingEnemyMovement
     public float dashCooldown = 1.2f;
 
     private bool isActive;
-    private bool aiLoopEnabled;
     private bool isActivationBursting;
     private bool isPreparingDash;
     private bool isDashing;
@@ -86,7 +86,7 @@ public class SimpleChaseEnemy : MonoBehaviour, IFlyingEnemyMovement
 
         HandleActivationBurst();
 
-        if (!aiLoopEnabled)
+        if (aiStartTimer > 0f)
             return;
 
         if (isPreparingDash || isDashing)
@@ -107,9 +107,8 @@ public class SimpleChaseEnemy : MonoBehaviour, IFlyingEnemyMovement
         if (distanceToPlayer <= activationRange)
         {
             isActive = true;
-            aiLoopEnabled = false;
             isActivationBursting = true;
-            aiStartTimer = aiStartDelay;
+            aiStartTimer = Mathf.Max(0f, aiStartDelay);
 
             activationBurstVelocity = GetDirectionFromAngle(activationBurstAngleDegrees) * activationBurstSpeed;
 
@@ -126,12 +125,10 @@ public class SimpleChaseEnemy : MonoBehaviour, IFlyingEnemyMovement
     {
         if (aiStartTimer > 0f)
         {
-            aiStartTimer -= Time.deltaTime;
-
-            if (aiStartTimer <= 0f)
-            {
-                aiLoopEnabled = true;
-            }
+            aiStartTimer = Mathf.Max(
+                0f,
+                aiStartTimer - Time.deltaTime
+            );
         }
 
         if (!isActivationBursting)

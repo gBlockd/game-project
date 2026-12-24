@@ -26,6 +26,7 @@ public class RangedFlyingEnemy : MonoBehaviour, IFlyingEnemyMovement
     public float activationBurstAngleDegrees = 0f;
     public float activationBurstSpeed = 10f;
     public float activationBurstDeceleration = 25f;
+    [Min(0f)]
     public float aiStartDelay = 0.15f;
 
     [Header("Target")]
@@ -49,7 +50,6 @@ public class RangedFlyingEnemy : MonoBehaviour, IFlyingEnemyMovement
     public Transform projectileSpawnPoint;
 
     private bool isActive;
-    private bool aiLoopEnabled;
     private bool isActivationBursting;
     private bool isPreparingAttack;
     private bool isAttacking;
@@ -83,7 +83,7 @@ public class RangedFlyingEnemy : MonoBehaviour, IFlyingEnemyMovement
 
         HandleActivationBurst();
 
-        if (!aiLoopEnabled)
+        if (aiStartTimer > 0f)
             return;
 
         if (isPreparingAttack || isAttacking)
@@ -104,9 +104,8 @@ public class RangedFlyingEnemy : MonoBehaviour, IFlyingEnemyMovement
         if (distanceToPlayer <= activationRange)
         {
             isActive = true;
-            aiLoopEnabled = false;
             isActivationBursting = true;
-            aiStartTimer = aiStartDelay;
+            aiStartTimer = Mathf.Max(0f, aiStartDelay);
 
             activationBurstVelocity = GetDirectionFromAngle(activationBurstAngleDegrees) * activationBurstSpeed;
 
@@ -123,12 +122,10 @@ public class RangedFlyingEnemy : MonoBehaviour, IFlyingEnemyMovement
     {
         if (aiStartTimer > 0f)
         {
-            aiStartTimer -= Time.deltaTime;
-
-            if (aiStartTimer <= 0f)
-            {
-                aiLoopEnabled = true;
-            }
+            aiStartTimer = Mathf.Max(
+                0f,
+                aiStartTimer - Time.deltaTime
+            );
         }
 
         if (!isActivationBursting)
