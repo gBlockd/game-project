@@ -461,7 +461,7 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
     m_ActionId: 8ab34c73-7445-48be-b2b5-cf652f8d3e0f
-    m_ActionName: 'Gameplay/Dash[/Keyboard/space]'
+    m_ActionName: 'Gameplay/Dash[/Keyboard/shift]'
   - m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 7302288365732183627}
@@ -526,10 +526,6 @@ MonoBehaviour:
         m_CallState: 2
     m_ActionId: b1349847-34eb-46bd-9ec8-bd435ed68090
     m_ActionName: 'Gameplay/BoostAttack[/Keyboard/r]'
-  - m_PersistentCalls:
-      m_Calls: []
-    m_ActionId: b7b0b629-86b9-4fca-ada9-aee3ba462875
-    m_ActionName: 'Gameplay/Pause[/Keyboard/escape]'
   m_NeverAutoSwitchControlSchemes: 0
   m_DefaultControlScheme: 
   m_DefaultActionMap: Gameplay
