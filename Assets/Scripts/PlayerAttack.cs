@@ -48,6 +48,7 @@ public class PlayerAttack : MonoBehaviour
         Time.timeAsDouble >= rangedMeleeReadyTime;
 
     private PlayerCombat combat;
+    private Transform rangedHitboxStaging;
 
     /// <summary>
     /// Caches references used by melee and ranged melee attacks.
@@ -56,6 +57,26 @@ public class PlayerAttack : MonoBehaviour
     {
         mainCamera = Camera.main;
         combat = GetComponent<PlayerCombat>();
+    }
+
+    private Transform GetRangedHitboxStaging()
+    {
+        if (rangedHitboxStaging != null)
+            return rangedHitboxStaging;
+
+        GameObject staging =
+            new GameObject("Ranged Hitbox Staging");
+
+        staging.SetActive(false);
+
+        rangedHitboxStaging = staging.transform;
+
+        rangedHitboxStaging.SetParent(
+            transform,
+            false
+        );
+
+        return rangedHitboxStaging;
     }
 
     private void OnEnable()
@@ -204,22 +225,23 @@ public class PlayerAttack : MonoBehaviour
             (Vector2)transform.position +
             attackDirection * rangedMeleeSpawnDistance;
 
-        GameObject stagingObject =
-            new GameObject("Ranged Hitbox Staging");
-
-        stagingObject.SetActive(false);
-
         GameObject rangedHitboxObject = Instantiate(
             attackHitboxObject,
-            spawnPosition,
-            GetRotationFromDirection(attackDirection),
-            stagingObject.transform
+            GetRangedHitboxStaging(),
+            false
         );
 
         rangedHitboxObject.SetActive(false);
-        rangedHitboxObject.transform.SetParent(null, true);
 
-        Destroy(stagingObject);
+        Transform hitboxTransform =
+            rangedHitboxObject.transform;
+
+        hitboxTransform.SetParent(null, false);
+
+        hitboxTransform.SetPositionAndRotation(
+            spawnPosition,
+            GetRotationFromDirection(attackDirection)
+        );
 
         AttackHitbox attackHitbox =
             rangedHitboxObject.GetComponent<AttackHitbox>();
