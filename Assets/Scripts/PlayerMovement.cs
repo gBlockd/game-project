@@ -305,8 +305,12 @@ public class PlayerMovement : MonoBehaviour
             -facingDirection * damageKnockbackHorizontalSpeed,
             damageKnockbackUpSpeed);
 
-        motion.BeginKnockback(knockbackVelocity, damageKnockbackMoveDuration,
-            damageKnockbackDecay, RefreshHeldHorizontalInput);
+        motion.BeginKnockback(
+            knockbackVelocity,
+            damageKnockbackMoveDuration,
+            damageKnockbackDecay,
+            RefreshHeldMovementInput
+        );
     }
     internal void CaptureRoomResources(
         out float flightTime,
@@ -332,14 +336,53 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
-    private void RefreshHeldHorizontalInput()
+    private void RefreshHeldMovementInput()
     {
-        if (InputLocked || playerInput == null || !playerInput.isActiveAndEnabled ||
+        if (InputLocked ||
+            IsMovementDisabled ||
+            playerInput == null ||
+            !playerInput.isActiveAndEnabled ||
             playerInput.actions == null)
+        {
             return;
-        InputAction action = playerInput.actions.FindAction("Gameplay/MoveHorizontal", false);
-        if (action != null && action.enabled)
-            SetHorizontalInput(action.ReadValue<float>());
+        }
+
+        InputAction horizontal =
+            playerInput.actions.FindAction(
+                "Gameplay/MoveHorizontal",
+                false
+            );
+
+        InputAction fly =
+            playerInput.actions.FindAction(
+                "Gameplay/Fly",
+                false
+            );
+
+        InputAction dive =
+            playerInput.actions.FindAction(
+                "Gameplay/Dive",
+                false
+            );
+
+        if (horizontal != null && horizontal.enabled)
+        {
+            SetHorizontalInput(
+                horizontal.ReadValue<float>()
+            );
+        }
+
+        flyHeld =
+            hasFlightAbility &&
+            fly != null &&
+            fly.enabled &&
+            fly.IsPressed();
+
+        diveHeld =
+            hasDiveAbility &&
+            dive != null &&
+            dive.enabled &&
+            dive.IsPressed();
     }
 
 
