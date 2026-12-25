@@ -84,15 +84,7 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-
-    /// <summary>
-    /// Checks for queued attack inputs and starts whichever attacks are allowed.
-    /// 
-    /// Each input flag is cleared after being processed so each press only
-    /// requests one attack.
-    /// </summary>
-    /// 
-    public void CancelActiveHitbox()
+    private void CancelActiveHitbox()
     {
         ClearInputState();
 

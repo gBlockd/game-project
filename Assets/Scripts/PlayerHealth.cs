@@ -62,7 +62,7 @@ public class PlayerHealth : MonoBehaviour
     /// <param name="amount">Amount of damage to apply.</param>
     public void TakeDamage(int amount)
     {
-        if (isDead || IsInvincible)
+        if (isDead || IsInvincible || amount <= 0)
             return;
 
         invincibleUntil =
@@ -102,11 +102,17 @@ public class PlayerHealth : MonoBehaviour
     /// <param name="amount">Amount of health to restore.</param>
     public void Heal(int amount)
     {
-        if (isDead)
+        if (isDead ||
+            amount <= 0 ||
+            currentHealth >= maxHealth)
+        {
             return;
+        }
 
-        currentHealth += amount;
-        currentHealth = Mathf.Min(currentHealth, maxHealth);
+        currentHealth = (int)System.Math.Min(
+            (long)currentHealth + amount,
+            maxHealth
+        );
 
         SyncHealthToGameState();
     }

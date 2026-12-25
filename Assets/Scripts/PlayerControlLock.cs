@@ -122,7 +122,6 @@ public class PlayerControlLock : MonoBehaviour
         if (attack != null)
         {
             attackWasEnabled = attack.enabled;
-            attack.CancelActiveHitbox();
             attack.enabled = false;
         }
 

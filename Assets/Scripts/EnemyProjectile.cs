@@ -6,6 +6,7 @@ public class EnemyProjectile : MonoBehaviour, IEnemyProjectile
     [Header("Projectile Settings")]
     public float speed = 12f;
     public float lifetime = 3f;
+    [Min(0)]
     public int damage = 10;
 
     private Vector2 moveDirection;

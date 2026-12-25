@@ -60,8 +60,17 @@ public class EnemyHealth : MonoBehaviour
 
     public void Heal(int amount)
     {
-        currentHealth += amount;
-        currentHealth = Mathf.Min(currentHealth, maxHealth);
+        if (IsDead ||
+            amount <= 0 ||
+            currentHealth >= maxHealth)
+        {
+            return;
+        }
+
+        currentHealth = (int)System.Math.Min(
+            (long)currentHealth + amount,
+            maxHealth
+        );
     }
 
     public void SetInvulnerable(bool invulnerable)

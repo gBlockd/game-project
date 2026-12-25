@@ -10,6 +10,7 @@ using UnityEngine;
 public class SpikeHazard : MonoBehaviour
 {
     [Header("Spike Damage")]
+    [Min(0)]
     public int damage = 10;
 
     private void OnTriggerEnter2D(Collider2D other)

@@ -4,7 +4,9 @@ using UnityEngine;
 public class EnemyContactDamage : MonoBehaviour
 {
     [Header("Contact Damage")]
+    [Min(0)]
     public int contactDamage = 10;
+
     public float damageCooldown = 0.5f;
 
     private float lastDamageTime = -999f;

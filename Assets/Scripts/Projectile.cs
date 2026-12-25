@@ -6,6 +6,7 @@ public class Projectile : MonoBehaviour
     [Header("Projectile Settings")]
     public float speed = 18f;
     public float lifetime = 3f;
+    [Min(0)]
     public int damage = 10;
     public float markDuration = 2f;
 

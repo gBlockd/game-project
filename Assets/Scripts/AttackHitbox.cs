@@ -5,7 +5,9 @@ using UnityEngine;
 public class AttackHitbox : MonoBehaviour
 {
     [Header("Damage")]
+    [Min(0)]
     public int damage = 10;
+    [Min(0)]
     public int markedBonusDamage = 30;
 
     private readonly HashSet<EnemyHealth> enemiesHit =
