@@ -563,6 +563,11 @@ namespace Faith.Tests
                 Get<bool>(movement, "jumpReleasePending"),
                 Is.False
             );
+
+            Assert.That(
+                Get<bool>(locomotion, "canCutJump"),
+                Is.EqualTo(!releaseBeforePhysics)
+            );
         }
     }
 }

@@ -14,7 +14,7 @@ public sealed class PlayerLocomotion
     private readonly Rigidbody2D rb;
     private float horizontalSpeed;
     private float coyoteTimeCounter;
-    private bool hasStartedJump;
+    private bool canCutJump;
     private bool isInFlightMode;
     private bool wasGliding;
 
@@ -46,7 +46,7 @@ public sealed class PlayerLocomotion
 
         if (grounded)
         {
-            hasStartedJump = false;
+            canCutJump = false;
             isInFlightMode = false;
             wasGliding = false;
             coyoteTimeCounter = coyoteDuration;
@@ -76,7 +76,7 @@ public sealed class PlayerLocomotion
     public void ResetState()
     {
         horizontalSpeed = 0f;
-        hasStartedJump = false;
+        canCutJump = false;
         coyoteTimeCounter = 0f;
         isInFlightMode = false;
         wasGliding = false;
@@ -89,9 +89,23 @@ public sealed class PlayerLocomotion
 
     public void CutJump(float multiplier)
     {
-        if (hasStartedJump && rb.linearVelocity.y > 0f)
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x,
-                rb.linearVelocity.y * multiplier);
+        if (!canCutJump)
+            return;
+
+        canCutJump = false;
+
+        if (rb.linearVelocity.y <= 0f)
+            return;
+
+        rb.linearVelocity = new Vector2(
+            rb.linearVelocity.x,
+            rb.linearVelocity.y * multiplier
+        );
+    }
+
+    public void CancelJumpCut()
+    {
+        canCutJump = false;
     }
 
     public void Step(
@@ -188,7 +202,7 @@ public sealed class PlayerLocomotion
             settings.JumpSpeed
         );
 
-        hasStartedJump = true;
+        canCutJump = true;
         IsGrounded = false;
         coyoteTimeCounter = 0f;
     }
@@ -203,6 +217,7 @@ public sealed class PlayerLocomotion
             if (flyHeld)
             {
                 isInFlightMode = true;
+                canCutJump = false;
                 IsGrounded = false;
                 coyoteTimeCounter = 0f;
 
@@ -218,6 +233,7 @@ public sealed class PlayerLocomotion
         if (flyHeld && CurrentFlightTime > 0f)
         {
             isInFlightMode = true;
+            canCutJump = false;
             CurrentFlightTime = Mathf.Max(0f, CurrentFlightTime - deltaTime);
             float y = Mathf.Min(rb.linearVelocity.y + settings.FlightAcceleration * deltaTime,
                 settings.MaxRiseSpeed);

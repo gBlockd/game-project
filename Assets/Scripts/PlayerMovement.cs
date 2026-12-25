@@ -389,10 +389,11 @@ public class PlayerMovement : MonoBehaviour
             dashUsedEnergy = true;
         }
 
+        locomotion.CancelJumpCut();
         locomotion.SetHorizontalSpeed(0f);
 
         motion.BeginDash(
-            direction,
+                    direction,
             dashSpeed,
             dashDuration,
             dashEndSpeed,
@@ -467,6 +468,11 @@ public class PlayerMovement : MonoBehaviour
             hasGlideAbility,
             Time.fixedDeltaTime
         );
+
+        if (jumpPressed && jumpReleasePending)
+        {
+            locomotion.CancelJumpCut();
+        }
 
         jumpPressed = false;
         jumpReleasePending = false;

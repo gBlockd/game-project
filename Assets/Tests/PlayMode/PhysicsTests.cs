@@ -333,5 +333,70 @@ namespace Faith.Tests
                     .Within(0.001f)
             );
         }
+
+        [Test]
+        public void JumpCanOnlyBeCutOnce()
+        {
+            var go = Make(
+                "Jump Cut",
+                new Vector2(5000, 5000)
+            );
+
+            var rb = go.AddComponent<Rigidbody2D>();
+
+            var locomotion = New(
+                "PlayerLocomotion",
+                rb,
+                5f
+            );
+
+            var settings = New(
+                "PlayerLocomotion+Settings"
+            );
+
+            Set(settings, "JumpSpeed", 17f);
+            Set(settings, "MaxFallSpeed", -12f);
+
+            Call(
+                locomotion,
+                "ObserveGround",
+                true,
+                0.1f,
+                0.02f,
+                5f
+            );
+
+            Call(
+                locomotion,
+                "Step",
+                settings,
+                0f,
+                true,
+                false,
+                false,
+                false,
+                false,
+                0.02f
+            );
+
+            Assert.That(
+                rb.linearVelocity.y,
+                Is.EqualTo(17f)
+            );
+
+            Call(locomotion, "CutJump", 0.5f);
+
+            Assert.That(
+                rb.linearVelocity.y,
+                Is.EqualTo(8.5f)
+            );
+
+            Call(locomotion, "CutJump", 0.5f);
+
+            Assert.That(
+                rb.linearVelocity.y,
+                Is.EqualTo(8.5f)
+            );
+        }
     }
 }
