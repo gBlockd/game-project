@@ -15,11 +15,24 @@ public class LockedDoor : MonoBehaviour
 
     private void Start()
     {
+        if (string.IsNullOrWhiteSpace(buttonId))
+        {
+            Debug.LogError(
+                $"LockedDoor '{name}' has no button ID assigned.",
+                this
+            );
+
+            return;
+        }
+
         BindToState();
     }
 
     private void BindToState()
     {
+        if (string.IsNullOrWhiteSpace(buttonId))
+            return;
+
         if (state == null)
         {
             state = GameStateManager.Instance;

@@ -27,6 +27,16 @@ public class DoorButton : MonoBehaviour
 
     private void Start()
     {
+        if (string.IsNullOrWhiteSpace(buttonId))
+        {
+            Debug.LogError(
+                $"DoorButton '{name}' has no button ID assigned.",
+                this
+            );
+
+            return;
+        }
+
         if (GameStateManager.Instance != null && GameStateManager.Instance.IsButtonActivated(buttonId))
         {
             isActivated = true;
@@ -35,6 +45,9 @@ public class DoorButton : MonoBehaviour
 
     public void Activate()
     {
+        if (string.IsNullOrWhiteSpace(buttonId))
+            return;
+
         if (buttonFlash != null)
         {
             buttonFlash.Flash();
@@ -43,11 +56,19 @@ public class DoorButton : MonoBehaviour
         if (isActivated)
             return;
 
-        isActivated = true;
+        GameStateManager state = GameStateManager.Instance;
 
-        if (GameStateManager.Instance != null)
+        if (state == null)
         {
-            GameStateManager.Instance.SetButtonActivated(buttonId);
+            Debug.LogError(
+                "DoorButton requires a GameStateManager.",
+                this
+            );
+
+            return;
         }
+
+        isActivated = true;
+        state.SetButtonActivated(buttonId);
     }
 }
