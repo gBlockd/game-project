@@ -767,5 +767,95 @@ namespace Faith.Tests
                 Is.True
             );
         }
+
+        [TestCase(0)]
+        [TestCase(-10)]
+        [TestCase(int.MinValue)]
+        public void InvalidDamageDoesNotAffectPlayer(int amount)
+        {
+            var player = Player();
+            var health = Part(player, "PlayerHealth");
+
+            int originalHealth =
+                Get<int>(health, "CurrentHealth");
+
+            Call(health, "TakeDamage", amount);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(originalHealth)
+            );
+
+            Assert.That(
+                Get<bool>(health, "IsInvincible"),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(health, "IsDead"),
+                Is.False
+            );
+        }
+
+        [Test]
+        public void PlayerHealingRejectsInvalidAmountsAndClampsOverflow()
+        {
+            var player = Player();
+            var health = Part(player, "PlayerHealth");
+
+            int originalHealth =
+                Get<int>(health, "CurrentHealth");
+
+            int maximum =
+                Get<int>(health, "MaxHealth");
+
+            Call(health, "Heal", -1000);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(originalHealth)
+            );
+
+            Call(health, "Heal", int.MaxValue);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(maximum)
+            );
+
+            Assert.That(
+                Get<int>(manager, "currentHealth"),
+                Is.EqualTo(maximum)
+            );
+        }
+
+        [Test]
+        public void EnemyHealingRejectsInvalidAmountsAndClampsOverflow()
+        {
+            var enemy = Make("Healing Enemy");
+            var health = Add(enemy, "EnemyHealth");
+
+            Call(health, "TryTakeDamage", 10);
+
+            int originalHealth =
+                Get<int>(health, "CurrentHealth");
+
+            int maximum =
+                Get<int>(health, "MaxHealth");
+
+            Call(health, "Heal", -1000);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(originalHealth)
+            );
+
+            Call(health, "Heal", int.MaxValue);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(maximum)
+            );
+        }
     }
 }

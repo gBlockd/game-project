@@ -34,9 +34,6 @@ public class MainMenuController : MonoBehaviour
     public void StartSaveSlot1() => StartSaveSlot(1);
     public void StartSaveSlot2() => StartSaveSlot(2);
     public void StartSaveSlot3() => StartSaveSlot(3);
-    public void StartFreshSaveSlot1() => StartFreshSaveSlot(1);
-    public void StartFreshSaveSlot2() => StartFreshSaveSlot(2);
-    public void StartFreshSaveSlot3() => StartFreshSaveSlot(3);
     public void ClearSaveSlot1() => ClearSaveSlot(1);
     public void ClearSaveSlot2() => ClearSaveSlot(2);
     public void ClearSaveSlot3() => ClearSaveSlot(3);
@@ -44,15 +41,6 @@ public class MainMenuController : MonoBehaviour
     public void StartSaveSlot(int slotIndex)
     {
         if (!CanStartSlot(slotIndex, out SceneTransitionManager flow))
-            return;
-        flow.TryStartSavedGame(slotIndex, firstGameplaySceneName);
-    }
-
-    public void StartFreshSaveSlot(int slotIndex)
-    {
-        if (!CanStartSlot(slotIndex, out SceneTransitionManager flow))
-            return;
-        if (!GameStateManager.Instance.DeleteSaveSlot(slotIndex))
             return;
         flow.TryStartSavedGame(slotIndex, firstGameplaySceneName);
     }
