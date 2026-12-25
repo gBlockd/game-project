@@ -10,9 +10,13 @@ public class EnemyContactDamage : MonoBehaviour
     private float lastDamageTime = -999f;
 
     private IContactDamagePolicy damagePolicy;
+    private EnemyHealth enemyHealth;
 
     private void Awake()
     {
+        enemyHealth =
+            GetComponentInParent<EnemyHealth>();
+
         damagePolicy =
             GetComponentInParent<IContactDamagePolicy>();
     }
@@ -27,7 +31,10 @@ public class EnemyContactDamage : MonoBehaviour
 
     public void TryDamagePlayer(PlayerHealth playerHealth)
     {
-        if (playerHealth == null)
+        if (playerHealth == null || playerHealth.IsDead)
+            return;
+
+        if (enemyHealth != null && enemyHealth.IsDead)
             return;
 
         if (damagePolicy != null &&

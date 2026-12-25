@@ -363,6 +363,63 @@ namespace Faith.Tests
             Assert.That(Get<bool>(Part(player, "PlayerBerserkAbility"), "IsActive"), Is.False);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DeadEnemiesCannotDealContactDamage(
+            bool damageOnChild)
+        {
+            var player = Player();
+            var playerHealth = Part(player, "PlayerHealth");
+
+            var enemy = Make("Contact Enemy");
+            var enemyHealth = Add(enemy, "EnemyHealth");
+
+            GameObject damageObject = enemy;
+
+            if (damageOnChild)
+            {
+                damageObject = Make("Contact Hitbox");
+
+                damageObject.transform.SetParent(
+                    enemy.transform,
+                    false
+                );
+            }
+
+            var contactDamage = Add(
+                damageObject,
+                "EnemyContactDamage"
+            );
+
+            int originalHealth =
+                Get<int>(playerHealth, "CurrentHealth");
+
+            Assert.That(
+                Call<bool>(
+                    enemyHealth,
+                    "TryTakeDamage",
+                    int.MaxValue
+                ),
+                Is.True
+            );
+
+            Assert.That(
+                Get<bool>(enemyHealth, "IsDead"),
+                Is.True
+            );
+
+            Call(
+                contactDamage,
+                "TryDamagePlayer",
+                playerHealth
+            );
+
+            Assert.That(
+                Get<int>(playerHealth, "CurrentHealth"),
+                Is.EqualTo(originalHealth)
+            );
+        }
+
         [Test]
         public void NestedControlLocksDoNotReleaseEachOther()
         {
