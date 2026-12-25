@@ -35,6 +35,9 @@ public class RangedMeleeProjectile : MonoBehaviour
 
     private void Update()
     {
+        if (Time.timeScale == 0f)
+            return;
+
         Advance(Time.deltaTime);
     }
 

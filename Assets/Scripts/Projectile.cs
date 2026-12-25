@@ -34,8 +34,13 @@ public class Projectile : MonoBehaviour
 
     private void Update()
     {
-        if (!hasResolvedCollision)
-            sweep.Move(moveDirection * speed * Time.deltaTime, contactHandler);
+        if (hasResolvedCollision || Time.timeScale == 0f)
+            return;
+
+        sweep.Move(
+            moveDirection * speed * Time.deltaTime,
+            contactHandler
+        );
     }
 
     private void OnTriggerEnter2D(Collider2D other) => TryContact(other);
