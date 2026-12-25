@@ -637,5 +637,59 @@ namespace Faith.Tests
 
             Assert.That(rb.simulated, Is.True);
         }
+
+        [UnityTest]
+        public IEnumerator InvincibilityExpiresAfterPlayerReactivation()
+        {
+            var player = Player();
+
+            var health = Part(
+                player,
+                "PlayerHealth"
+            );
+
+            Set(health, "invincibilityDuration", 0.1f);
+
+            int originalHealth =
+                Get<int>(health, "CurrentHealth");
+
+            Call(health, "TakeDamage", 10);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(originalHealth - 10)
+            );
+
+            Assert.That(
+                Get<bool>(health, "IsInvincible"),
+                Is.True
+            );
+
+            // Interrupt the original damage response.
+            player.SetActive(false);
+            player.SetActive(true);
+
+            // Reactivation must not grant an early damage window.
+            Call(health, "TakeDamage", 10);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(originalHealth - 10)
+            );
+
+            yield return new WaitForSeconds(0.15f);
+
+            Assert.That(
+                Get<bool>(health, "IsInvincible"),
+                Is.False
+            );
+
+            Call(health, "TakeDamage", 10);
+
+            Assert.That(
+                Get<int>(health, "CurrentHealth"),
+                Is.EqualTo(originalHealth - 20)
+            );
+        }
     }
 }

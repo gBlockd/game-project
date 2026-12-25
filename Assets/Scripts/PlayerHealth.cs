@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections;
 
 /// <summary>
 /// Handles health logic for the player and syncs it with persistent game state.
@@ -22,11 +21,13 @@ public class PlayerHealth : MonoBehaviour
 
     private int currentHealth;
     private bool isDead;
-    private bool isInvincible;
+    private double invincibleUntil;
 
     public int CurrentHealth => currentHealth;
     public int MaxHealth => maxHealth;
     public bool IsDead => isDead;
+    public bool IsInvincible =>
+        Time.timeAsDouble < invincibleUntil;
 
     public event System.Action Died;
 
@@ -61,8 +62,12 @@ public class PlayerHealth : MonoBehaviour
     /// <param name="amount">Amount of damage to apply.</param>
     public void TakeDamage(int amount)
     {
-        if (isDead || isInvincible)
+        if (isDead || IsInvincible)
             return;
+
+        invincibleUntil =
+            Time.timeAsDouble +
+            Mathf.Max(0f, invincibilityDuration);
 
         currentHealth -= amount;
         currentHealth = Mathf.Max(currentHealth, 0);
@@ -78,8 +83,6 @@ public class PlayerHealth : MonoBehaviour
         {
             playerMovement.ApplyDamageKnockback();
         }
-
-        StartCoroutine(InvincibilityRoutine());
 
         if (currentHealth <= 0)
         {
@@ -117,18 +120,6 @@ public class PlayerHealth : MonoBehaviour
         isDead = false;
 
         SyncHealthToGameState();
-    }
-
-    /// <summary>
-    /// Temporarily blocks additional damage after the player is hit.
-    /// </summary>
-    private IEnumerator InvincibilityRoutine()
-    {
-        isInvincible = true;
-
-        yield return new WaitForSeconds(invincibilityDuration);
-
-        isInvincible = false;
     }
 
     /// <summary>
