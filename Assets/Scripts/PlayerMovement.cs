@@ -23,10 +23,6 @@ public class PlayerMovement : MonoBehaviour
     public Collider2D bodyCollider;
     public LayerMask groundLayer;
 
-    [Header("Wall Check")]
-    public float wallCheckDistance = 0.08f;
-    [Range(0.1f, 1f)] public float wallCheckHeightMultiplier = 0.8f;
-
     [Header("Fall Settings")]
     public float maxFallSpeed = -12f;
     public float glideGravityMultiplier = 0.2f;
@@ -399,7 +395,7 @@ public class PlayerMovement : MonoBehaviour
 
         bool grounded = PlayerGroundProbe.IsGrounded(
             bodyCollider,
-            GetProbeSettings()
+            groundLayer
         );
 
         bool landed = locomotion.ObserveGround(
@@ -445,16 +441,6 @@ public class PlayerMovement : MonoBehaviour
         jumpPressed = false;
     }
 
-    private PlayerGroundProbe.Settings GetProbeSettings()
-    {
-        return new PlayerGroundProbe.Settings
-        {
-            WallDistance = wallCheckDistance,
-            WallHeightMultiplier = wallCheckHeightMultiplier,
-            GroundLayer = groundLayer
-        };
-    }
-
     private PlayerLocomotion.Settings GetLocomotionSettings()
     {
         return new PlayerLocomotion.Settings
@@ -472,10 +458,5 @@ public class PlayerMovement : MonoBehaviour
             DiveGravityMultiplier = diveGravityMultiplier,
             DiveFallSpeedMultiplier = diveFallSpeedMultiplier
         };
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        PlayerGroundProbe.DrawGizmos(bodyCollider, GetProbeSettings());
     }
 }

@@ -106,14 +106,13 @@ namespace Faith.Tests
             localScene.GetPhysicsScene2D().Simulate(0.02f);
             // A depenetration velocity is not a player takeoff. Test that separately.
             rb.linearVelocity = Vector2.zero;
-            var settings = New("PlayerGroundProbe+Settings");
-            Set(settings, "GroundLayer", (LayerMask)(1 << groundLayer));
+            LayerMask mask = (LayerMask)(1 << groundLayer);
             var probe = TypeOf("PlayerGroundProbe");
-            Assert.That(Call<bool>(probe, "IsGrounded", collider, settings), Is.EqualTo(expected), surface);
+            Assert.That(Call<bool>(probe, "IsGrounded", collider, mask), Is.EqualTo(expected), surface);
             if (expected)
             {
                 rb.linearVelocity = Vector2.up * 5f;
-                Assert.That(Call<bool>(probe, "IsGrounded", collider, settings), Is.False, "Departing floor");
+                Assert.That(Call<bool>(probe, "IsGrounded", collider, mask), Is.False, "Departing floor");
             }
         }
 

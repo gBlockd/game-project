@@ -11,8 +11,6 @@ internal static class EnemyIdEditor
 {
     private const string Menu = "Tools/Enemy IDs/";
     private static bool busy;
-
-    // Prefer an existing owner over a new copy, even after hierarchy reordering.
     private static HashSet<EnemyHealth> known = new HashSet<EnemyHealth>();
 
     static EnemyIdEditor()
@@ -85,7 +83,6 @@ internal static class EnemyIdEditor
                 }
                 else if (owners.TryGetValue(id, out EnemyHealth owner))
                 {
-                    // Never silently change a different room just because it was opened second.
                     if (owner.gameObject.scene != enemy.gameObject.scene)
                     {
                         Debug.LogError($"Enemy ID '{id}' occurs in both {Location(owner)} and " +
@@ -140,72 +137,93 @@ internal static class EnemyIdEditor
         return enemy.gameObject.scene.path + path;
     }
 
-    // Read loaded rooms in memory and open other scene assets only as previews.
     [MenuItem(Menu + "Audit All Scenes")]
     private static void Audit()
     {
         if (busy || EditorApplication.isPlayingOrWillChangePlaymode ||
-            PrefabStageUtility.GetCurrentPrefabStage() != null)
+            BuildPipeline.isBuildingPlayer || PrefabStageUtility.GetCurrentPrefabStage() != null)
         {
-            Debug.LogWarning("Exit Play Mode and Prefab Mode before auditing enemy IDs.");
+            Debug.LogWarning("Run the audit in Edit Mode outside Prefab Mode and builds.");
             return;
         }
 
+        Scene original = SceneManager.GetActiveScene();
+        if (SceneManager.sceneCount != 1 || !Editable(original) ||
+            original.isDirty || string.IsNullOrEmpty(original.path) ||
+            AssetDatabase.LoadAssetAtPath<SceneAsset>(original.path) == null)
+        {
+            Debug.LogWarning("Save your changes and leave exactly one saved scene open before auditing.");
+            return;
+        }
+
+        string originalPath = original.path;
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
+        int errors = 0;
+        int count = 0;
         busy = true;
         try
         {
-            var owners = new Dictionary<string, string>(StringComparer.Ordinal);
-            int errors = 0;
-            int count = 0;
             foreach (string path in AssetDatabase.GetAllAssetPaths())
             {
                 if (!path.StartsWith("Assets/", StringComparison.Ordinal) ||
                     !path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                Scene scene = SceneManager.GetSceneByPath(path);
-                bool preview = !scene.IsValid() || !scene.isLoaded;
-                if (preview)
-                    scene = EditorSceneManager.OpenPreviewScene(path);
-
-                try
+                Scene scene = OpenForAudit(path);
+                foreach (EnemyHealth enemy in Enemies(scene))
                 {
-                    if (!scene.IsValid() || !scene.isLoaded)
-                        throw new InvalidOperationException("Could not inspect " + path);
-
-                    foreach (EnemyHealth enemy in Enemies(scene))
+                    count++;
+                    string id = enemy.enemyId;
+                    string location = Location(enemy);
+                    if (string.IsNullOrWhiteSpace(id))
                     {
-                        count++;
-                        string id = enemy.enemyId;
-                        string location = Location(enemy);
-                        if (string.IsNullOrWhiteSpace(id))
-                        {
-                            errors++;
-                            Debug.LogError("Missing enemy ID at " + location);
-                        }
-                        else if (owners.TryGetValue(id, out string first))
-                        {
-                            errors++;
-                            Debug.LogError($"Duplicate enemy ID '{id}' at {first} and {location}.");
-                        }
-                        else
-                        {
-                            owners.Add(id, location);
-                        }
+                        errors++;
+                        Debug.LogError("Missing enemy ID at " + location);
+                    }
+                    else if (owners.TryGetValue(id, out string first))
+                    {
+                        errors++;
+                        Debug.LogError($"Duplicate enemy ID '{id}' at {first} and {location}.");
+                    }
+                    else
+                    {
+                        owners.Add(id, location);
                     }
                 }
-                finally
-                {
-                    if (preview && scene.IsValid() && !EditorSceneManager.ClosePreviewScene(scene))
-                        throw new InvalidOperationException("Could not close preview of " + path);
-                }
             }
-
-            Debug.Log($"Enemy ID audit checked {count} enemies and found {errors} issues.");
         }
         finally
         {
-            busy = false;
+            try
+            {
+                if (SceneManager.sceneCount == 1 && !SceneManager.GetActiveScene().isDirty)
+                    OpenForAudit(originalPath);
+                else
+                    Debug.LogWarning("Scene setup changed during the audit. Left it open to protect edits. " +
+                        "Original scene was " + originalPath);
+            }
+            finally
+            {
+                busy = false;
+            }
         }
+
+        Debug.Log($"Enemy ID audit checked {count} enemies and found {errors} issues.");
+    }
+
+    private static Scene OpenForAudit(string path)
+    {
+        Scene current = SceneManager.GetActiveScene();
+        if (SceneManager.sceneCount != 1 || !Editable(current) || current.isDirty)
+            throw new InvalidOperationException("Audit stopped to protect changes in " + current.path);
+
+        if (current.path == path)
+            return current;
+
+        Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+        if (!Editable(scene) || scene.path != path)
+            throw new InvalidOperationException("Could not inspect " + path);
+
+        return scene;
     }
 }

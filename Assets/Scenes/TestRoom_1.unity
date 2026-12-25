@@ -186,7 +186,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4293475544043593789, guid: a75183c05d0fee54d9313708eddef384, type: 3}
   m_PrefabInstance: {fileID: 7816060521193335866}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1458415219}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4cf03d8df82149845ad89345f0ec6e26, type: 3}
@@ -197,7 +197,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8721166434698752896, guid: a75183c05d0fee54d9313708eddef384, type: 3}
   m_PrefabInstance: {fileID: 7816060521193335866}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1458415219}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bcb25c8aef10ce742a56fd3fa1479aff, type: 3}
@@ -502,6 +502,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1875220989}
     m_Modifications:
+    - target: {fileID: 339183695456283362, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
+      propertyPath: enemyId
+      value: 2f71e9ed93324eff8a57cf87f19f93c0
+      objectReference: {fileID: 0}
     - target: {fileID: 2417376301659468123, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
       propertyPath: m_LocalPosition.x
       value: 5.4148226
@@ -682,17 +686,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 351893592796eb747a2f7c06506ff312, type: 3}
---- !u!1 &1458415219 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 3726930671731581257, guid: a75183c05d0fee54d9313708eddef384, type: 3}
-  m_PrefabInstance: {fileID: 7816060521193335866}
-  m_PrefabAsset: {fileID: 0}
 --- !u!114 &1458415229 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5908522845479179198, guid: a75183c05d0fee54d9313708eddef384, type: 3}
   m_PrefabInstance: {fileID: 7816060521193335866}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1458415219}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 75e42aef8f9e4d6dbf4bbd4e0efbca97, type: 3}
@@ -820,6 +819,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1875220989}
     m_Modifications:
+    - target: {fileID: 339183695456283362, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
+      propertyPath: enemyId
+      value: 8c6e217e8948454ca2f3bdfaed045e57
+      objectReference: {fileID: 0}
     - target: {fileID: 2417376301659468123, guid: 5006b2f27cf36b44e932a107b26c2d06, type: 3}
       propertyPath: m_LocalPosition.x
       value: 5.4148226
