@@ -30,7 +30,6 @@ public class SceneTransitionManager : MonoBehaviour
     private PlayerHealth arrivingPlayer;
 
     public bool IsTransitioning => active != null;
-    public bool IsRespawning => active?.Kind == LoadKind.Respawn || pendingRespawn != null;
 
     private void Awake()
     {

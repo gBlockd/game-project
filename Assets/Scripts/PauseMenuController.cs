@@ -30,8 +30,6 @@ public class PauseMenuController : MonoBehaviour
     private CursorLockMode previousCursorLockMode;
     private bool previousCursorVisible;
 
-    public bool IsPaused => isPaused;
-
     private void Awake()
     {
         HidePauseMenuImmediate();

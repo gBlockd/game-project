@@ -23,8 +23,6 @@ public class GameStateManager : MonoBehaviour
     private int activeSaveSlotIndex = -1;
     public int currentHealth => life.CurrentHealth;
     public int maxHealth => progression.MaxHealth;
-
-    public int ActiveSaveSlotIndex => activeSaveSlotIndex;
     public bool HasActiveSaveSlot => activeSaveSlotIndex > 0;
     public string StartSceneName => progression.StartSceneName;
     public bool HasInitialSpawn => progression.HasInitialSpawn;

@@ -75,7 +75,6 @@ public class PlayerMovement : MonoBehaviour
     public int MaxDashCharges => maxDashCharges;
     public bool HasFlightAbility => hasFlightAbility;
     public bool HasDashAbility => hasDashAbility;
-    public int FacingDirection => facingDirection;
     public bool IsMovementDisabled => motion != null && motion.IsKnockback;
 
     private bool InputLocked => controlLock != null && controlLock.IsInputLocked;

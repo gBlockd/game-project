@@ -18,8 +18,6 @@ public class DoorButton : MonoBehaviour
     private bool isActivated;
     private ButtonFlash buttonFlash;
 
-    public bool IsActivated => isActivated;
-
     private void Awake()
     {
         buttonFlash = GetComponent<ButtonFlash>();
