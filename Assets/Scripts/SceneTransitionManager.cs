@@ -395,21 +395,54 @@ public class SceneTransitionManager : MonoBehaviour
 
         if (request.Kind == LoadKind.Room)
         {
-            bool found = false;
+            SceneEntrance match = null;
+            bool duplicate = false;
+
             if (!string.IsNullOrWhiteSpace(request.EntranceId))
             {
-                foreach (SceneEntrance entrance in FindObjectsByType<SceneEntrance>())
+                foreach (SceneEntrance entrance in
+                    FindObjectsByType<SceneEntrance>())
                 {
-                    if (entrance.gameObject.scene == scene && entrance.entranceId == request.EntranceId)
+                    if (entrance.gameObject.scene != scene ||
+                        entrance.entranceId != request.EntranceId)
                     {
-                        position = entrance.transform.position;
-                        found = true;
+                        continue;
+                    }
+
+                    if (match != null)
+                    {
+                        duplicate = true;
+
+                        Debug.LogError(
+                            $"Duplicate entrance ID '{request.EntranceId}' " +
+                            $"in scene '{scene.name}'. " +
+                            "Using placed player position.",
+                            entrance
+                        );
+
                         break;
                     }
+
+                    match = entrance;
                 }
             }
-            if (!found)
-                Debug.LogWarning($"No entrance '{request.EntranceId}' in '{scene.name}'; using placed player position.", this);
+
+            if (!duplicate)
+            {
+                if (match != null)
+                {
+                    position = match.transform.position;
+                }
+                else
+                {
+                    Debug.LogWarning(
+                        $"No entrance '{request.EntranceId}' " +
+                        $"in '{scene.name}'. " +
+                        "Using placed player position.",
+                        this
+                    );
+                }
+            }
         }
         else
         {
