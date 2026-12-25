@@ -25,7 +25,6 @@ public class PauseMenuController : MonoBehaviour
     new List<PlayerControlLock>();
 
     private bool isPaused;
-    private int lastPauseToggleFrame = -1;
     private float previousTimeScale = 1f;
     private CursorLockMode previousCursorLockMode;
     private bool previousCursorVisible;
@@ -46,28 +45,8 @@ public class PauseMenuController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Optional Input System callback for a Pause action.
-    ///
-    /// This is useful if you add a Pause action to PlayerControls. Leave
-    /// listenForEscapeKey enabled unless this script is guaranteed to keep
-    /// receiving the Pause action while gameplay PlayerInput is disabled.
-    /// </summary>
-    public void OnPause(InputAction.CallbackContext context)
+    private void TogglePause()
     {
-        if (context.started)
-        {
-            TogglePause();
-        }
-    }
-
-    public void TogglePause()
-    {
-        if (lastPauseToggleFrame == Time.frameCount)
-            return;
-
-        lastPauseToggleFrame = Time.frameCount;
-
         if (isPaused)
         {
             ResumeGame();
