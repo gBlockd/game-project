@@ -60,8 +60,8 @@ public class SceneTransitionManager : MonoBehaviour
     }
 
     private string ResolveSavedGameDestination(
-    GameStateManager state,
-    string fallbackScene)
+        GameStateManager state,
+        string fallbackScene)
     {
         if (state.HasCheckpoint)
         {
