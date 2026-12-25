@@ -322,6 +322,7 @@ namespace Faith.Tests
             var incomingEnergy = Part(incoming, "PlayerEnergy");
             var incomingHealing = Part(incoming, "PlayerHealingAbility");
             var incomingBerserk = Part(incoming, "PlayerBerserkAbility");
+            var incomingCombat = Part(incoming, "PlayerCombat");
             var incomingMovement = Part(incoming, "PlayerMovement");
             Set(incomingEnergy, "maxCharges", 3);
             Call(snapshot, "Restore", incomingHp);
@@ -336,6 +337,15 @@ namespace Faith.Tests
             Assert.That(Get<double>(restored, "RemainingTime"), Is.EqualTo(Get<double>(healingState, "RemainingTime")));
             Assert.That(Get<double>(restored, "TimeUntilTick"), Is.EqualTo(Get<double>(healingState, "TimeUntilTick")));
             Assert.That(Get<bool>(incomingEnergy, "CanGainEnergy"), Is.False);
+            Assert.That(
+                Get<bool>(incomingCombat, "IsRangedMeleeForced"),
+                Is.True
+            );
+
+            Assert.That(
+                Get<bool>(incomingCombat, "CanUseProjectile"),
+                Is.False
+            );
         }
 
         [Test]
