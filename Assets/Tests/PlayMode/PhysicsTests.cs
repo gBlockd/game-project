@@ -258,5 +258,80 @@ namespace Faith.Tests
                 Is.EqualTo(1f).Within(0.001f)
             );
         }
+
+        [TestCase(16f, 16f)]
+        [TestCase(0f, 0f)]
+        [TestCase(-4f, -12f)]
+        public void LeavingGlidePreservesNonFallingMomentum(
+            float exitVelocity,
+            float expectedVelocity)
+        {
+            var go = Make(
+                "Glide Exit",
+                new Vector2(5000, 5000)
+            );
+
+            var rb = go.AddComponent<Rigidbody2D>();
+
+            var locomotion = New(
+                "PlayerLocomotion",
+                rb,
+                0f
+            );
+
+            var settings = New(
+                "PlayerLocomotion+Settings"
+            );
+
+            Set(settings, "MaxFallSpeed", -12f);
+            Set(settings, "GlideFallSpeedMultiplier", 0.5f);
+            Set(settings, "GlideGravityMultiplier", 0.5f);
+
+            rb.linearVelocity = new Vector2(0f, -6f);
+
+            // Establish an active glide.
+            Call(
+                locomotion,
+                "Step",
+                settings,
+                0f,
+                false,
+                true,
+                false,
+                true,
+                true,
+                0.02f
+            );
+
+            Assert.That(
+                Get<bool>(locomotion, "wasGliding"),
+                Is.True
+            );
+
+            // Simulate velocity supplied by a completed dash.
+            rb.linearVelocity = new Vector2(
+                0f,
+                exitVelocity
+            );
+
+            Call(
+                locomotion,
+                "Step",
+                settings,
+                0f,
+                false,
+                false,
+                false,
+                true,
+                true,
+                0.02f
+            );
+
+            Assert.That(
+                rb.linearVelocity.y,
+                Is.EqualTo(expectedVelocity)
+                    .Within(0.001f)
+            );
+        }
     }
 }

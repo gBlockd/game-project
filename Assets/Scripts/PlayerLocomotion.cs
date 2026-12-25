@@ -245,7 +245,7 @@ public sealed class PlayerLocomotion
         bool gliding = IsGliding(hasGlide, flyHeld);
         bool diving = !IsGrounded && diveHeld && !flyHeld;
 
-        if (wasGliding && !gliding)
+        if (wasGliding && !gliding && falling)
         {
             rb.linearVelocity = new Vector2(
                 rb.linearVelocity.x,
@@ -276,7 +276,7 @@ public sealed class PlayerLocomotion
 
         float limit = settings.MaxFallSpeed;
 
-        if (IsGliding(hasGlide, flyHeld))
+        if (gliding)
             limit *= settings.GlideFallSpeedMultiplier;
         else if (diving)
             limit *= settings.DiveFallSpeedMultiplier;
