@@ -171,5 +171,92 @@ namespace Faith.Tests
             Call(tint, "SetMark", (object)null);
             Assert.That(renderer.color, Is.EqualTo(Color.blue));
         }
+
+        [TestCase(15)]
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        [TestCase(144)]
+        public void RangedMeleeDistanceIsFrameRateIndependent(
+            int frameRate)
+        {
+            Vector2 start = Vector2.zero;
+
+            var projectile = Make(
+                "Ranged Melee Projectile",
+                start
+            );
+
+            var collider =
+                projectile.AddComponent<CircleCollider2D>();
+
+            collider.isTrigger = true;
+            collider.radius = 0.1f;
+
+            var movement = Add(
+                projectile,
+                "RangedMeleeProjectile"
+            );
+
+            Call(
+                movement,
+                "Initialize",
+                Vector2.right,
+                22f,
+                80f,
+                0.5f
+            );
+
+            float deltaTime = 1f / frameRate;
+
+            int steps = Mathf.CeilToInt(
+                0.4f * frameRate
+            );
+
+            for (int i = 0; i < steps; i++)
+            {
+                Call(movement, "Advance", deltaTime);
+            }
+
+            Assert.That(
+                projectile.transform.position.x,
+                Is.EqualTo(3.025f).Within(0.001f)
+            );
+        }
+
+        [Test]
+        public void RangedMeleeCannotTravelBeyondLifetime()
+        {
+            var projectile = Make(
+                "Short Lived Projectile",
+                Vector2.zero
+            );
+
+            var collider =
+                projectile.AddComponent<CircleCollider2D>();
+
+            collider.isTrigger = true;
+
+            var movement = Add(
+                projectile,
+                "RangedMeleeProjectile"
+            );
+
+            Call(
+                movement,
+                "Initialize",
+                Vector2.right,
+                10f,
+                0f,
+                0.1f
+            );
+
+            Call(movement, "Advance", 0.25f);
+
+            Assert.That(
+                projectile.transform.position.x,
+                Is.EqualTo(1f).Within(0.001f)
+            );
+        }
     }
 }

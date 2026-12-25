@@ -25,9 +25,9 @@ public class RangedMeleeProjectile : MonoBehaviour
         moveDirection = direction.normalized;
         if (moveDirection.sqrMagnitude < 0.0001f)
             moveDirection = Vector2.right;
-        currentSpeed = initialSpeed;
-        deceleration = decelerationRate;
-        lifetime = projectileLifetime;
+        currentSpeed = Mathf.Max(0f, initialSpeed);
+        deceleration = Mathf.Max(0f, decelerationRate);
+        lifetime = Mathf.Max(0f, projectileLifetime);
         elapsed = 0f;
         if (attackHitbox == null)
             attackHitbox = GetComponent<AttackHitbox>();
@@ -35,9 +35,46 @@ public class RangedMeleeProjectile : MonoBehaviour
 
     private void Update()
     {
-        elapsed += Time.deltaTime;
-        sweep.Move(moveDirection * currentSpeed * Time.deltaTime, contactHandler);
-        currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * Time.deltaTime);
+        Advance(Time.deltaTime);
+    }
+
+    private void Advance(float deltaTime)
+    {
+        float remainingLifetime =
+            Mathf.Max(0f, lifetime - elapsed);
+
+        float step = Mathf.Min(
+            Mathf.Max(0f, deltaTime),
+            remainingLifetime
+        );
+
+        float movementTime = step;
+
+        if (deceleration > 0f)
+        {
+            movementTime = Mathf.Min(
+                step,
+                currentSpeed / deceleration
+            );
+        }
+
+        float distance =
+            currentSpeed * movementTime -
+            0.5f * deceleration *
+            movementTime * movementTime;
+
+        sweep.Move(
+            moveDirection * distance,
+            contactHandler
+        );
+
+        currentSpeed = Mathf.Max(
+            0f,
+            currentSpeed - deceleration * movementTime
+        );
+
+        elapsed += step;
+
         if (elapsed >= lifetime)
             Destroy(gameObject);
     }
