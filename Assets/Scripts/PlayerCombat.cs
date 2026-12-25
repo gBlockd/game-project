@@ -1,6 +1,5 @@
 
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 public enum PlayerHitKind
@@ -22,11 +21,7 @@ public class PlayerCombat : MonoBehaviour
     private PlayerEnergy energy;
     private PlayerControlLock controlLock;
 
-    private readonly HashSet<object> rangedMeleeOverrides =
-        new HashSet<object>();
-
-    private readonly HashSet<object> projectileBlockers =
-        new HashSet<object>();
+    private PlayerBerserkAbility berserk;
 
     public PlayerHealth Health => health;
 
@@ -45,45 +40,18 @@ public class PlayerCombat : MonoBehaviour
         (controlLock == null || !controlLock.IsInputLocked);
 
     public bool IsRangedMeleeForced =>
-        rangedMeleeOverrides.Count > 0;
+        berserk != null && berserk.IsActive;
 
     public bool CanUseProjectile =>
         HasCapability(PlayerCapability.Projectile) &&
-        projectileBlockers.Count == 0;
+        !IsRangedMeleeForced;
 
     private void Awake()
     {
         health = GetComponent<PlayerHealth>();
         energy = GetComponent<PlayerEnergy>();
         controlLock = GetComponent<PlayerControlLock>();
-    }
-
-    // =========================================
-    // TEMPORARY COMBAT RESTRICTIONS
-    // =========================================
-
-    public void SetRangedMeleeForced(object source, bool forced)
-    {
-        SetSource(rangedMeleeOverrides, source, forced);
-    }
-
-    public void SetProjectileBlocked(object source, bool blocked)
-    {
-        SetSource(projectileBlockers, source, blocked);
-    }
-
-    private static void SetSource(
-        HashSet<object> sources,
-        object source,
-        bool active)
-    {
-        if (source == null)
-            return;
-
-        if (active)
-            sources.Add(source);
-        else
-            sources.Remove(source);
+        berserk = GetComponent<PlayerBerserkAbility>();
     }
 
     // =========================================

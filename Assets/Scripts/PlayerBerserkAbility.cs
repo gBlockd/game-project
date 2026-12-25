@@ -92,8 +92,6 @@ public class PlayerBerserkAbility : MonoBehaviour
     {
         remainingTime = duration;
         IsActive = true;
-        combat.SetRangedMeleeForced(this, true);
-        combat.SetProjectileBlocked(this, true);
         energy.SetGainBlocked(this, true);
         if (tint != null)
             tint.SetBerserk(berserkColor);
@@ -135,11 +133,6 @@ public class PlayerBerserkAbility : MonoBehaviour
         if (!IsActive)
             return;
         IsActive = false;
-        if (combat != null)
-        {
-            combat.SetRangedMeleeForced(this, false);
-            combat.SetProjectileBlocked(this, false);
-        }
         if (energy != null)
             energy.SetGainBlocked(this, false);
         if (tint != null)
