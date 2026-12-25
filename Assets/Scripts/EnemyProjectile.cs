@@ -14,9 +14,17 @@ public class EnemyProjectile : MonoBehaviour, IEnemyProjectile
     private ProjectileSweep sweep;
     private Func<Collider2D, bool> contactHandler;
 
+    [Header("Collision")]
+    [SerializeField]
+    private LayerMask targetLayers = Physics2D.AllLayers;
+
     private void Awake()
     {
-        sweep = new ProjectileSweep(GetComponent<Collider2D>());
+        sweep = new ProjectileSweep(
+            GetComponent<Collider2D>(),
+            targetLayers.value
+        );
+
         contactHandler = TryContact;
     }
 
@@ -43,6 +51,11 @@ public class EnemyProjectile : MonoBehaviour, IEnemyProjectile
             return true;
         if (!isActiveAndEnabled || other == null)
             return false;
+        if ((targetLayers.value &
+            (1 << other.gameObject.layer)) == 0)
+        {
+            return false;
+        }
 
         PlayerHealth health = other.GetComponent<PlayerHealth>();
         if (health == null)

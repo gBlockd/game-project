@@ -172,3 +172,6 @@ MonoBehaviour:
   speed: 12
   lifetime: 3
   damage: 10
+  targetLayers:
+    serializedVersion: 2
+    m_Bits: 128

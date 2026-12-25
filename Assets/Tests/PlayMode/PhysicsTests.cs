@@ -398,5 +398,75 @@ namespace Faith.Tests
                 Is.EqualTo(8.5f)
             );
         }
+
+        [Test]
+        public void ProjectileSweepIgnoresExcludedLayers()
+        {
+            int playerLayer =
+                LayerMask.NameToLayer("Player");
+
+            Assert.That(playerLayer, Is.GreaterThanOrEqualTo(0));
+
+            Vector2 start = new Vector2(5000, 5000);
+
+            var projectile = Make("Projectile", start);
+
+            var circle =
+                projectile.AddComponent<CircleCollider2D>();
+
+            circle.radius = 0.2f;
+            circle.isTrigger = true;
+
+            var ignored = Make(
+                "Ignored",
+                start + Vector2.right * 2f
+            );
+
+            var ignoredCollider =
+                ignored.AddComponent<BoxCollider2D>();
+
+            var target = Make(
+                "Target",
+                start + Vector2.right * 4f
+            );
+
+            target.layer = playerLayer;
+
+            var targetCollider =
+                target.AddComponent<BoxCollider2D>();
+
+            Physics2D.SyncTransforms();
+
+            var sweep = New(
+                "ProjectileSweep",
+                circle,
+                1 << playerLayer
+            );
+
+            var contacts = new List<Collider2D>();
+
+            Func<Collider2D, bool> contact = collider =>
+            {
+                contacts.Add(collider);
+                return false;
+            };
+
+            Call(
+                sweep,
+                "Move",
+                Vector2.right * 6f,
+                contact
+            );
+
+            Assert.That(
+                contacts.Contains(ignoredCollider),
+                Is.False
+            );
+
+            Assert.That(
+                contacts.Contains(targetCollider),
+                Is.True
+            );
+        }
     }
 }

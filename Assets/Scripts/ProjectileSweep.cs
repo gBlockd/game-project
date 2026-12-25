@@ -8,6 +8,7 @@ using UnityEngine;
 /// </summary>
 public sealed class ProjectileSweep
 {
+    private readonly int targetLayerMask;
     private readonly Collider2D body;
     private readonly CircleCollider2D circle;
     private readonly CapsuleCollider2D capsule;
@@ -17,13 +18,27 @@ public sealed class ProjectileSweep
         (a, b) => a.distance.CompareTo(b.distance);
 
     public ProjectileSweep(Collider2D body)
+        : this(body, Physics2D.AllLayers)
+    {
+    }
+
+    public ProjectileSweep(
+        Collider2D body,
+        int targetLayerMask)
     {
         this.body = body;
+        this.targetLayerMask = targetLayerMask;
+
         circle = body as CircleCollider2D;
         capsule = body as CapsuleCollider2D;
+
         if (circle == null && capsule == null)
         {
-            Debug.LogError("ProjectileSweep requires a CircleCollider2D or CapsuleCollider2D.", body);
+            Debug.LogError(
+                "ProjectileSweep requires a CircleCollider2D " +
+                "or CapsuleCollider2D.",
+                body
+            );
         }
     }
 
@@ -43,8 +58,17 @@ public sealed class ProjectileSweep
         Vector2 size = capsule != null
             ? Vector2.Scale(capsule.size, new Vector2(sx, sy)) : Vector2.zero;
 
-        ContactFilter2D filter = new ContactFilter2D { useTriggers = true };
-        filter.SetLayerMask(Physics2D.GetLayerCollisionMask(body.gameObject.layer));
+        ContactFilter2D filter =
+            new ContactFilter2D { useTriggers = true };
+
+        int collisionMask =
+            Physics2D.GetLayerCollisionMask(
+                body.gameObject.layer
+            );
+
+        filter.SetLayerMask(
+            collisionMask & targetLayerMask
+        );
 
         // Explicitly handle spawn overlaps and stationary attacks.
         overlaps.Clear();
