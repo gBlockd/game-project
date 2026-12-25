@@ -53,6 +53,7 @@ public class PlayerMovement : MonoBehaviour
 
     private float horizontalInput;
     private bool jumpPressed, flyHeld, diveHeld, dashPressed;
+    private bool jumpReleasePending;
     private bool hasFlightAbility;
     private bool hasGlideAbility;
     private bool hasDiveAbility;
@@ -219,6 +220,7 @@ public class PlayerMovement : MonoBehaviour
     {
         horizontalInput = 0f;
         jumpPressed = false;
+        jumpReleasePending = false;
         flyHeld = false;
         diveHeld = false;
         dashPressed = false;
@@ -245,9 +247,28 @@ public class PlayerMovement : MonoBehaviour
             return;
 
         if (context.performed)
+        {
             jumpPressed = true;
-        else if (context.canceled && motion != null && !motion.IsDashing)
+            jumpReleasePending = false;
+        }
+        else if (context.canceled)
+        {
+            HandleJumpRelease();
+        }
+    }
+
+    private void HandleJumpRelease()
+    {
+        if (jumpPressed)
+        {
+            jumpReleasePending = true;
+            return;
+        }
+
+        if (motion != null && !motion.IsDashing)
+        {
             locomotion.CutJump(jumpCutMultiplier);
+        }
     }
 
     public void OnFly(InputAction.CallbackContext context)
@@ -414,6 +435,7 @@ public class PlayerMovement : MonoBehaviour
         if (IsMovementDisabled || InputLocked)
         {
             jumpPressed = false;
+            jumpReleasePending = false;
             dashPressed = false;
             return;
         }
@@ -427,8 +449,16 @@ public class PlayerMovement : MonoBehaviour
         if (motion.IsDashing)
             return;
 
+        PlayerLocomotion.Settings settings =
+            GetLocomotionSettings();
+
+        if (jumpPressed && jumpReleasePending)
+        {
+            settings.JumpSpeed *= jumpCutMultiplier;
+        }
+
         locomotion.Step(
-            GetLocomotionSettings(),
+            settings,
             horizontalInput,
             jumpPressed,
             flyHeld,
@@ -439,6 +469,7 @@ public class PlayerMovement : MonoBehaviour
         );
 
         jumpPressed = false;
+        jumpReleasePending = false;
     }
 
     private PlayerLocomotion.Settings GetLocomotionSettings()

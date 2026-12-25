@@ -509,5 +509,60 @@ namespace Faith.Tests
                 Is.EqualTo(40)
             );
         }
+
+        [TestCase(false, 17f)]
+        [TestCase(true, 8.5f)]
+        public void EarlyJumpReleaseRespectsJumpCut(
+            bool releaseBeforePhysics,
+            float expectedSpeed)
+        {
+            var player = Player();
+
+            var movement =
+                Part(player, "PlayerMovement");
+
+            var rb = player.GetComponent<Rigidbody2D>();
+
+            var locomotion =
+                Get<object>(movement, "locomotion");
+
+            Set(movement, "jumpSpeed", 17f);
+            Set(movement, "jumpCutMultiplier", 0.5f);
+            Set(movement, "coyoteTimeDuration", 0.1f);
+
+            // Establish a valid jump opportunity.
+            Call(
+                locomotion,
+                "ObserveGround",
+                true,
+                0.1f,
+                0.02f,
+                5f
+            );
+
+            Set(movement, "jumpPressed", true);
+
+            if (releaseBeforePhysics)
+            {
+                Call(movement, "HandleJumpRelease");
+            }
+
+            Call(movement, "FixedUpdate");
+
+            Assert.That(
+                rb.linearVelocity.y,
+                Is.EqualTo(expectedSpeed).Within(0.001f)
+            );
+
+            Assert.That(
+                Get<bool>(movement, "jumpPressed"),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(movement, "jumpReleasePending"),
+                Is.False
+            );
+        }
     }
 }
