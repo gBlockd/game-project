@@ -256,7 +256,7 @@ public class SceneTransitionManager : MonoBehaviour
             if (player == null)
                 Debug.LogError($"No active PlayerHealth found in '{request.SceneName}'.", this);
             else if (pendingRespawn == null)
-                ApplyArrival(request, player);
+                RestoreArrivalState(request, player);
         }
 
         if (respawn)
@@ -303,7 +303,8 @@ public class SceneTransitionManager : MonoBehaviour
         if (request.Kind == LoadKind.Respawn &&
             request.Source != null)
         {
-            ApplyArrival(request, request.Source);
+            PositionPlayer(request, request.Source);
+            RestoreArrivalState(request, request.Source);
             SetVisible(request.Source, true);
         }
 
@@ -326,17 +327,29 @@ public class SceneTransitionManager : MonoBehaviour
             GameStateManager.Instance.ClearKilledEnemies();
 
         arrivingPlayer = FindInScene<PlayerHealth>(scene);
+
+        if (arrivingPlayer == null)
+            return;
+
         Acquire(arrivingPlayer, ReasonFor(active));
+
         if (active.Kind == LoadKind.Respawn)
             SetVisible(arrivingPlayer, false);
+
         if (pendingRespawn != null)
-            Acquire(arrivingPlayer, PlayerControlLock.Reason.Respawn);
+        {
+            Acquire(
+                arrivingPlayer,
+                PlayerControlLock.Reason.Respawn
+            );
+        }
+
+        PositionPlayer(active, arrivingPlayer);
     }
 
-    private void ApplyArrival(Request request, PlayerHealth player)
+    private void PositionPlayer(Request request, PlayerHealth player)
     {
         Scene scene = player.gameObject.scene;
-        bool restoreVitals = request.Kind != LoadKind.Room;
         Vector3 position = player.transform.position;
 
         if (request.Kind == LoadKind.Room)
@@ -392,6 +405,15 @@ public class SceneTransitionManager : MonoBehaviour
         }
 
         player.transform.position = position;
+    }
+
+    private void RestoreArrivalState(
+        Request request,
+        PlayerHealth player)
+    {
+        bool restoreVitals = request.Kind != LoadKind.Room;
+        Vector3 position = player.transform.position;
+
         Rigidbody2D body = player.GetComponent<Rigidbody2D>();
         if (body != null)
         {
