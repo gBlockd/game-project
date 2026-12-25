@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -40,6 +41,8 @@ public sealed class ChargerAttackExecutor
 
     private readonly Transform owner;
     private readonly EnemyContactDamage contactDamage;
+    private readonly List<RaycastHit2D> dashHits =
+        new List<RaycastHit2D>(8);
     private readonly AttackTelegraphGroup telegraphs = new AttackTelegraphGroup();
     private Vector2 velocity;
 
@@ -206,7 +209,9 @@ public sealed class ChargerAttackExecutor
         return settings.RecoilInitialSpeed * settings.RecoilDuration * integratedDecay;
     }
 
-    private void CheckDashContactDamage(Vector2 previousPosition, Vector2 nextPosition,
+    private void CheckDashContactDamage(
+        Vector2 previousPosition,
+        Vector2 nextPosition,
         float radius)
     {
         if (contactDamage == null)
@@ -214,19 +219,42 @@ public sealed class ChargerAttackExecutor
 
         Vector2 travel = nextPosition - previousPosition;
         float distance = travel.magnitude;
+
         if (distance <= 0f)
             return;
 
-        RaycastHit2D[] hits = Physics2D.CircleCastAll(
-            previousPosition, radius, travel.normalized, distance);
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useTriggers = Physics2D.queriesHitTriggers
+        };
 
-        foreach (RaycastHit2D hit in hits)
+        filter.SetLayerMask(
+            Physics2D.DefaultRaycastLayers
+        );
+
+        dashHits.Clear();
+
+        Physics2D.CircleCast(
+            previousPosition,
+            radius,
+            travel / distance,
+            filter,
+            dashHits,
+            distance
+        );
+
+        foreach (RaycastHit2D hit in dashHits)
         {
             if (hit.collider == null)
                 continue;
-            PlayerHealth playerHealth = hit.collider.GetComponent<PlayerHealth>();
+
+            PlayerHealth playerHealth =
+                hit.collider.GetComponent<PlayerHealth>();
+
             if (playerHealth != null)
+            {
                 contactDamage.TryDamagePlayer(playerHealth);
+            }
         }
     }
 
