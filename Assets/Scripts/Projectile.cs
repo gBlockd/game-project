@@ -54,7 +54,8 @@ public class Projectile : MonoBehaviour
         }
 
         EnemyHealth enemy = other.GetComponent<EnemyHealth>();
-        if (enemy == null)
+
+        if (enemy == null || enemy.IsDead)
             return false;
 
         hasResolvedCollision = true;

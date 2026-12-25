@@ -561,6 +561,8 @@ MonoBehaviour:
   groundLayer:
     serializedVersion: 2
     m_Bits: 8
+  wallCheckDistance: 0.08
+  wallCheckHeightMultiplier: 0.8
   maxFallSpeed: -12
   glideGravityMultiplier: 0.5
   glideFallSpeedMultiplier: 0.5
@@ -601,6 +603,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8e3b44bfdc7471544add037aad3d59bc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttack
+  currentAttackMode: 0
   attackHitboxObject: {fileID: 2469936790931915907}
   attackRange: 1
   attackDuration: 0.3

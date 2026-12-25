@@ -443,5 +443,71 @@ namespace Faith.Tests
             Assert.That(rb.simulated, Is.True);
             Assert.That(movement.enabled, Is.True);
         }
+
+        [Test]
+        public void ProjectileIgnoresDefeatedEnemyAndHitsNextTarget()
+        {
+            var player = Player();
+            var combat = Part(player, "PlayerCombat");
+
+            var first = Make("Defeated Enemy");
+            var firstCollider =
+                first.AddComponent<BoxCollider2D>();
+
+            var firstHealth = Add(first, "EnemyHealth");
+
+            var second = Make("Living Enemy");
+            var secondCollider =
+                second.AddComponent<BoxCollider2D>();
+
+            var secondHealth = Add(second, "EnemyHealth");
+
+            var projectile = Make("Player Projectile");
+
+            projectile.AddComponent<CircleCollider2D>()
+                .isTrigger = true;
+
+            var movement = Add(projectile, "Projectile");
+
+            Set(movement, "damage", 10);
+
+            Call(
+                movement,
+                "Initialize",
+                Vector2.right,
+                combat
+            );
+
+            Assert.That(
+                Call<bool>(
+                    firstHealth,
+                    "TryTakeDamage",
+                    int.MaxValue
+                ),
+                Is.True
+            );
+
+            Assert.That(
+                Get<bool>(firstHealth, "IsDead"),
+                Is.True
+            );
+
+            // A defeated enemy must not consume the projectile.
+            Assert.That(
+                Call<bool>(movement, "TryContact", firstCollider),
+                Is.False
+            );
+
+            // The next living enemy should receive the hit.
+            Assert.That(
+                Call<bool>(movement, "TryContact", secondCollider),
+                Is.True
+            );
+
+            Assert.That(
+                Get<int>(secondHealth, "CurrentHealth"),
+                Is.EqualTo(40)
+            );
+        }
     }
 }
