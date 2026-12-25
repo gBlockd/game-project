@@ -59,6 +59,40 @@ public class SceneTransitionManager : MonoBehaviour
             Application.CanStreamedLevelBeLoaded(sceneName);
     }
 
+    private string ResolveSavedGameDestination(
+    GameStateManager state,
+    string fallbackScene)
+    {
+        if (state.HasCheckpoint)
+        {
+            if (CanLoadScene(state.CheckpointSceneName))
+                return state.CheckpointSceneName;
+
+            Debug.LogWarning(
+                $"Saved checkpoint scene '{state.CheckpointSceneName}' " +
+                "is unavailable. Trying an earlier spawn.",
+                this
+            );
+        }
+
+        if (state.HasInitialSpawn)
+        {
+            if (CanLoadScene(state.InitialSpawnSceneName))
+                return state.InitialSpawnSceneName;
+
+            Debug.LogWarning(
+                $"Saved initial spawn scene '{state.InitialSpawnSceneName}' " +
+                "is unavailable. Trying the starting scene.",
+                this
+            );
+        }
+
+        if (CanLoadScene(state.StartSceneName))
+            return state.StartSceneName;
+
+        return fallbackScene;
+    }
+
     public void TransitionToScene(string sceneName, string entranceId)
     {
         if (IsTransitioning)
@@ -109,13 +143,16 @@ public class SceneTransitionManager : MonoBehaviour
             return false;
         }
 
-        string destination = state.GetSceneNameForCurrentSave(fallbackScene);
-        if (!CanLoadScene(destination))
+        string destination = ResolveSavedGameDestination(
+            state,
+            fallbackScene
+        );
+
+        return TryBegin(new Request
         {
-            Debug.LogError($"Saved destination '{destination}' is not loadable.", this);
-            return false;
-        }
-        return TryBegin(new Request { Kind = LoadKind.SavedGame, SceneName = destination });
+            Kind = LoadKind.SavedGame,
+            SceneName = destination
+        });
     }
 
     public bool TryReturnToMenu(string sceneName)
@@ -183,23 +220,27 @@ public class SceneTransitionManager : MonoBehaviour
     private void PrepareRespawn(Request request)
     {
         Scene scene = SceneManager.GetActiveScene();
-        if (request.Source == null || request.Source.gameObject.scene != scene)
+
+        if (request.Source == null ||
+            request.Source.gameObject.scene != scene)
+        {
             request.Source = FindInScene<PlayerHealth>(scene);
-        string destination = scene.name;
+        }
+
         GameStateManager state = GameStateManager.Instance;
-        if (state != null)
+
+        if (state != null &&
+            (state.HasCheckpoint || state.HasInitialSpawn))
         {
-            if (state.HasCheckpoint)
-                destination = state.CheckpointSceneName;
-            else if (state.HasInitialSpawn)
-                destination = state.InitialSpawnSceneName;
+            request.SceneName = ResolveSavedGameDestination(
+                state,
+                scene.name
+            );
         }
-        if (!CanLoadScene(destination))
+        else
         {
-            Debug.LogWarning($"Invalid respawn scene '{destination}'; using current scene.", this);
-            destination = scene.name;
+            request.SceneName = scene.name;
         }
-        request.SceneName = destination;
     }
 
     private IEnumerator Execute(Request request)

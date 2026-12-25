@@ -26,6 +26,7 @@ public class GameStateManager : MonoBehaviour
 
     public int ActiveSaveSlotIndex => activeSaveSlotIndex;
     public bool HasActiveSaveSlot => activeSaveSlotIndex > 0;
+    public string StartSceneName => progression.StartSceneName;
     public bool HasInitialSpawn => progression.HasInitialSpawn;
     public string InitialSpawnSceneName => progression.InitialSpawnSceneName;
     public Vector3 InitialSpawnPosition => progression.InitialSpawnPosition;
@@ -242,11 +243,6 @@ public class GameStateManager : MonoBehaviour
     }
 
     public bool IsButtonActivated(string buttonId) => progression.IsButtonActivated(buttonId);
-
-    public string GetSceneNameForCurrentSave(string fallbackStartSceneName)
-    {
-        return progression.GetSpawnScene(fallbackStartSceneName);
-    }
 
     public bool TryGetSavedSpawnPosition(string sceneName, out Vector3 position)
     {

@@ -44,12 +44,12 @@ namespace Faith.Tests
         {
             object state = New("RunProgressionState");
             Call(state, "Reset", 100, "Start");
-            Assert.That(Call<string>(state, "GetSpawnScene", "Fallback"), Is.EqualTo("Start"));
+            Assert.That(Call<string>(state, "StartSceneName", "Fallback"), Is.EqualTo("Start"));
             Assert.That(Call<bool>(state, "TrySetInitialSpawn", "RoomA", Vector3.one), Is.True);
             Assert.That(Call<bool>(state, "TrySetInitialSpawn", "RoomB", Vector3.zero), Is.False);
             var checkpoint = new Vector3(4, 9, 0);
             Assert.That(Call<bool>(state, "TrySetCheckpoint", "RoomB", checkpoint), Is.True);
-            Assert.That(Call<string>(state, "GetSpawnScene", "Fallback"), Is.EqualTo("RoomB"));
+            Assert.That(Call<string>(state, "CheckpointSceneName", "Fallback"), Is.EqualTo("RoomB"));
             object[] args = { "RoomB", Vector3.zero };
             Assert.That(Call<bool>(state, "TryGetSpawnPosition", args), Is.True);
             Assert.That(args[1], Is.EqualTo(checkpoint));
@@ -76,7 +76,7 @@ namespace Faith.Tests
             Assert.That(Call<bool>(copy, "IsAbilityUnlocked", flight), Is.True);
             Assert.That(Call<bool>(copy, "IsAbilityUnlocked", dash), Is.False);
             Assert.That(Call<bool>(copy, "IsButtonActivated", "a"), Is.True);
-            Assert.That(Call<string>(copy, "GetSpawnScene", "Fallback"), Is.EqualTo("RoomB"));
+            Assert.That(Call<string>(copy, "CheckpointSceneName", "Fallback"), Is.EqualTo("RoomB"));
             Call(copy, "Reset", 100, "Start");
             Assert.That(Call<bool>(copy, "IsAbilityUnlocked", flight), Is.False);
             Assert.That(Call<bool>(copy, "IsButtonActivated", "a"), Is.False);

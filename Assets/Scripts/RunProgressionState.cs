@@ -93,15 +93,6 @@ public sealed class RunProgressionState
         return !string.IsNullOrWhiteSpace(id) && activatedButtons.Contains(id);
     }
 
-    public string GetSpawnScene(string fallback)
-    {
-        if (HasCheckpoint && !string.IsNullOrWhiteSpace(CheckpointSceneName))
-            return CheckpointSceneName;
-        if (HasInitialSpawn && !string.IsNullOrWhiteSpace(InitialSpawnSceneName))
-            return InitialSpawnSceneName;
-        return string.IsNullOrWhiteSpace(StartSceneName) ? fallback : StartSceneName;
-    }
-
     public bool TryGetSpawnPosition(string sceneName, out Vector3 position)
     {
         if (HasCheckpoint && string.Equals(sceneName, CheckpointSceneName, StringComparison.Ordinal))
