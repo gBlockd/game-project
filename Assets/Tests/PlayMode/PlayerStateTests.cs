@@ -569,5 +569,73 @@ namespace Faith.Tests
                 Is.EqualTo(!releaseBeforePhysics)
             );
         }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InterruptedHazardRecoveryReleasesControlLock(
+            bool disableEntirePlayer)
+        {
+            var player = Player();
+
+            var recovery = Add(
+                player,
+                "PlayerHazardRecovery"
+            );
+
+            var control = Part(
+                player,
+                "PlayerControlLock"
+            );
+
+            var rb = player.GetComponent<Rigidbody2D>();
+
+            var hazard = EnumValue(
+                "PlayerControlLock+Reason",
+                "HazardRecovery"
+            );
+
+            Set(recovery, "recoveryPauseDuration", 5f);
+
+            Call(recovery, "HandleHazardHit", 10);
+
+            Assert.That(
+                Get<bool>(recovery, "IsRecovering"),
+                Is.True
+            );
+
+            Assert.That(
+                Call<bool>(control, "HasLock", hazard),
+                Is.True
+            );
+
+            Assert.That(rb.simulated, Is.False);
+
+            if (disableEntirePlayer)
+            {
+                player.SetActive(false);
+                player.SetActive(true);
+            }
+            else
+            {
+                ((Behaviour)recovery).enabled = false;
+            }
+
+            Assert.That(
+                Get<bool>(recovery, "IsRecovering"),
+                Is.False
+            );
+
+            Assert.That(
+                Call<bool>(control, "HasLock", hazard),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(control, "IsFrozen"),
+                Is.False
+            );
+
+            Assert.That(rb.simulated, Is.True);
+        }
     }
 }

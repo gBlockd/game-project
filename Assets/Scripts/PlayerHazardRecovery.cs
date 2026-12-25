@@ -2,6 +2,11 @@
 using System.Collections;
 using UnityEngine;
 
+[DisallowMultipleComponent]
+[RequireComponent(
+    typeof(PlayerHealth),
+    typeof(PlayerControlLock)
+)]
 public class PlayerHazardRecovery : MonoBehaviour
 {
     [Header("Hazard Recovery")]
@@ -10,6 +15,7 @@ public class PlayerHazardRecovery : MonoBehaviour
     private PlayerHealth playerHealth;
     private PlayerControlLock controlLock;
     private bool isRecovering;
+    private Coroutine recoveryRoutine;
 
     private Vector2 currentRecoveryPosition;
 
@@ -58,16 +64,21 @@ public class PlayerHazardRecovery : MonoBehaviour
 
     public void HandleHazardHit(int damage)
     {
-        if (isRecovering)
+        if (!isActiveAndEnabled || isRecovering)
             return;
 
         if (playerHealth == null || playerHealth.IsDead)
             return;
 
-        if (controlLock != null && controlLock.IsFrozen)
+        if (controlLock == null || controlLock.IsFrozen)
             return;
 
-        StartCoroutine(HazardRecoveryRoutine(damage));
+        Coroutine started = StartCoroutine(
+            HazardRecoveryRoutine(damage)
+        );
+
+        if (isRecovering)
+            recoveryRoutine = started;
     }
 
     private IEnumerator HazardRecoveryRoutine(int damage)
@@ -78,45 +89,57 @@ public class PlayerHazardRecovery : MonoBehaviour
 
         playerHealth.TakeDamage(damage);
 
-        // Lethal damage is handled by the respawn system.
-        if (playerHealth.IsDead)
+        if (playerHealth.IsDead || !isActiveAndEnabled)
         {
-            isRecovering = false;
+            FinishRecovery();
             yield break;
         }
 
-        FreezePlayer();
-
-        // Notify interested systems of nonlethal recovery.
-        HazardRecoveryStarted?.Invoke();
-
-        yield return new WaitForSeconds(recoveryPauseDuration);
-
-        if (playerHealth.IsDead)
-        {
-            UnfreezePlayer();
-            isRecovering = false;
-            yield break;
-        }
-
-        transform.position = returnPosition;
-
-        UnfreezePlayer();
-
-        isRecovering = false;
-    }
-
-    private void FreezePlayer()
-    {
         controlLock.Acquire(
             PlayerControlLock.Reason.HazardRecovery
         );
+
+        HazardRecoveryStarted?.Invoke();
+
+        if (!isRecovering)
+            yield break;
+
+        yield return new WaitForSeconds(
+            recoveryPauseDuration
+        );
+
+        if (playerHealth != null && !playerHealth.IsDead)
+        {
+            transform.position = returnPosition;
+        }
+
+        FinishRecovery();
     }
 
-    private void UnfreezePlayer()
+    private void FinishRecovery()
     {
-        controlLock.Release(
-            PlayerControlLock.Reason.HazardRecovery
-        );
+        recoveryRoutine = null;
+
+        if (!isRecovering)
+            return;
+
+        isRecovering = false;
+
+        if (controlLock != null)
+        {
+            controlLock.Release(
+                PlayerControlLock.Reason.HazardRecovery
+            );
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (recoveryRoutine != null)
+        {
+            StopCoroutine(recoveryRoutine);
+        }
+
+        FinishRecovery();
     }
 }
