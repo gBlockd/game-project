@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -36,9 +35,17 @@ public class PlayerAttack : MonoBehaviour
     // Set when attack input is received, then consumed in Update().
     private bool attackPressed;
 
-    // Prevents attacks from being started while the current attack/cooldown is active.
-    private bool canAttack = true;
-    private bool canRangedMelee = true;
+    private double meleeReadyTime;
+    private double rangedMeleeReadyTime;
+
+    private double hitboxEndTime;
+    private bool hitboxActive;
+
+    private bool CanAttack =>
+        Time.timeAsDouble >= meleeReadyTime;
+
+    private bool CanRangedMelee =>
+        Time.timeAsDouble >= rangedMeleeReadyTime;
 
     private PlayerCombat combat;
 
@@ -89,11 +96,28 @@ public class PlayerAttack : MonoBehaviour
     {
         ClearInputState();
 
+        hitboxActive = false;
+
         if (attackHitboxObject != null)
             attackHitboxObject.SetActive(false);
     }
+
+    private void OnDisable()
+    {
+        CancelActiveHitbox();
+    }
+
     private void Update()
     {
+        if (hitboxActive &&
+            Time.timeAsDouble >= hitboxEndTime)
+        {
+            hitboxActive = false;
+
+            if (attackHitboxObject != null)
+                attackHitboxObject.SetActive(false);
+        }
+
         if (combat == null || !combat.CanStartAttacks)
         {
             ClearInputState();
@@ -110,56 +134,59 @@ public class PlayerAttack : MonoBehaviour
     {
         if (combat.IsRangedMeleeForced)
         {
-            if (canRangedMelee)
-                StartCoroutine(PerformRangedMeleeAttack());
+            if (CanRangedMelee)
+                PerformRangedMeleeAttack();
 
             return;
         }
 
-        if (canAttack)
-            StartCoroutine(PerformAttack());
+        if (CanAttack)
+            PerformAttack();
     }
 
-    /// <summary>
-    /// Executes a single melee attack sequence.
-    /// 
-    /// Steps:
-    /// - validates required references,
-    /// - blocks further attacks,
-    /// - calculates attack direction from player to mouse,
-    /// - positions and rotates the attack hitbox,
-    /// - enables the hitbox for a short duration,
-    /// - disables the hitbox,
-    /// - waits out the attack cooldown,
-    /// - re-enables attacking.
-    /// </summary>
-    private IEnumerator PerformAttack()
+    private void BeginMeleeTiming()
     {
-        if (attackHitboxObject == null || mainCamera == null)
-            yield break;
+        double now = Time.timeAsDouble;
 
-        canAttack = false;
+        hitboxEndTime =
+            now + Mathf.Max(0f, attackDuration);
 
-        Vector2 attackDirection = GetAimDirection(transform.position);
+        meleeReadyTime =
+            hitboxEndTime + Mathf.Max(0f, attackCooldown);
 
-        attackHitboxObject.transform.position = (Vector2)transform.position + attackDirection * attackRange;
-        attackHitboxObject.transform.rotation = GetRotationFromDirection(attackDirection);
+        hitboxActive = true;
+    }
 
-        AttackHitbox attackHitbox = attackHitboxObject.GetComponent<AttackHitbox>();
+    private void PerformAttack()
+    {
+        if (attackHitboxObject == null ||
+            mainCamera == null ||
+            Mouse.current == null)
+        {
+            return;
+        }
+
+        Vector2 attackDirection =
+            GetAimDirection(transform.position);
+
+        attackHitboxObject.transform.position =
+            (Vector2)transform.position +
+            attackDirection * attackRange;
+
+        attackHitboxObject.transform.rotation =
+            GetRotationFromDirection(attackDirection);
+
+        AttackHitbox attackHitbox =
+            attackHitboxObject.GetComponent<AttackHitbox>();
+
         if (attackHitbox != null)
         {
             attackHitbox.ConfigureOwner(combat);
         }
 
+        BeginMeleeTiming();
+
         attackHitboxObject.SetActive(true);
-
-        yield return new WaitForSeconds(attackDuration);
-
-        attackHitboxObject.SetActive(false);
-
-        yield return new WaitForSeconds(attackCooldown);
-
-        canAttack = true;
     }
 
     /// <summary>
@@ -169,16 +196,14 @@ public class PlayerAttack : MonoBehaviour
     /// checkpoint activation, and button activation.
     /// </summary>
 
-    private IEnumerator PerformRangedMeleeAttack()
+    private void PerformRangedMeleeAttack()
     {
         if (attackHitboxObject == null ||
             mainCamera == null ||
             Mouse.current == null)
         {
-            yield break;
+            return;
         }
-
-        canRangedMelee = false;
 
         Vector2 attackDirection =
             GetAimDirection(transform.position);
@@ -228,11 +253,11 @@ public class PlayerAttack : MonoBehaviour
             rangedMeleeLifetime
         );
 
+        rangedMeleeReadyTime =
+            Time.timeAsDouble +
+            Mathf.Max(0f, rangedMeleeCooldown);
+
         rangedHitboxObject.SetActive(true);
-
-        yield return new WaitForSeconds(rangedMeleeCooldown);
-
-        canRangedMelee = true;
     }
 
 

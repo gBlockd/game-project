@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -27,14 +26,14 @@ public class PlayerProjectileAttack : MonoBehaviour
     private bool firePressed;
 
     // Tracks whether the player is currently allowed to fire a projectile.
-    private bool canFireProjectile = true;
+    private double projectileReadyTime;
 
     // Tracks the currently running cooldown coroutine so it can be interrupted or refreshed.
-    private Coroutine cooldownCoroutine;
     private PlayerCombat combat;
 
     // Public read-only access for UI or other gameplay systems.
-    public bool CanFireProjectile => canFireProjectile;
+    public bool CanFireProjectile =>
+        Time.timeAsDouble >= projectileReadyTime;
 
     /// <summary>
     /// Caches the main camera reference.
@@ -107,7 +106,7 @@ public class PlayerProjectileAttack : MonoBehaviour
 
     private bool CanUseProjectileAttack()
     {
-        return canFireProjectile &&
+        return CanFireProjectile &&
             combat != null &&
             combat.CanStartAttacks &&
             combat.CanUseProjectile;
@@ -162,52 +161,20 @@ public class PlayerProjectileAttack : MonoBehaviour
         StartProjectileCooldown();
     }
 
-    /// <summary>
-    /// Starts or restarts the projectile cooldown.
-    /// 
-    /// If a cooldown is already running, it is stopped and replaced
-    /// with a fresh cooldown timer.
-    /// </summary>
     private void StartProjectileCooldown()
     {
-        if (cooldownCoroutine != null)
-        {
-            StopCoroutine(cooldownCoroutine);
-        }
-
-        cooldownCoroutine = StartCoroutine(ProjectileCooldownRoutine());
+        projectileReadyTime =
+            Time.timeAsDouble +
+            Mathf.Max(0f, projectileCooldown);
     }
 
-    /// <summary>
-    /// Handles the projectile cooldown timer.
-    /// 
-    /// While active:
-    /// - projectile firing is disabled,
-    /// - after the configured duration, firing is re-enabled.
-    /// </summary>
-    private IEnumerator ProjectileCooldownRoutine()
-    {
-        canFireProjectile = false;
-
-        yield return new WaitForSeconds(projectileCooldown);
-
-        canFireProjectile = true;
-        cooldownCoroutine = null;
-    }
-
-    /// <summary>
-    /// Instantly refreshes the projectile cooldown, allowing the player to fire again immediately.
-    /// 
-    /// Used by other systems, such as consuming a mark with a melee attack.
-    /// </summary>
     public void RefreshProjectileCooldown()
     {
-        if (cooldownCoroutine != null)
-        {
-            StopCoroutine(cooldownCoroutine);
-            cooldownCoroutine = null;
-        }
+        projectileReadyTime = 0d;
+    }
 
-        canFireProjectile = true;
+    private void OnDisable()
+    {
+        ClearInputState();
     }
 }

@@ -691,5 +691,81 @@ namespace Faith.Tests
                 Is.EqualTo(originalHealth - 20)
             );
         }
+
+        [UnityTest]
+        public IEnumerator AttackCooldownsSurvivePlayerReactivation()
+        {
+            var player = Player();
+
+            var melee = Add(player, "PlayerAttack");
+
+            var projectile = Add(
+                player,
+                "PlayerProjectileAttack"
+            );
+
+            Set(melee, "attackDuration", 0.05f);
+            Set(melee, "attackCooldown", 0.05f);
+            Set(projectile, "projectileCooldown", 0.1f);
+
+            Call(melee, "BeginMeleeTiming");
+            Call(projectile, "StartProjectileCooldown");
+
+            Set(
+                melee,
+                "rangedMeleeReadyTime",
+                Time.timeAsDouble + 0.1d
+            );
+
+            Assert.That(
+                Get<bool>(melee, "CanAttack"),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(melee, "CanRangedMelee"),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(projectile, "CanFireProjectile"),
+                Is.False
+            );
+
+            player.SetActive(false);
+            player.SetActive(true);
+
+            Assert.That(
+                Get<bool>(melee, "hitboxActive"),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(melee, "CanAttack"),
+                Is.False
+            );
+
+            Assert.That(
+                Get<bool>(projectile, "CanFireProjectile"),
+                Is.False
+            );
+
+            yield return new WaitForSeconds(0.15f);
+
+            Assert.That(
+                Get<bool>(melee, "CanAttack"),
+                Is.True
+            );
+
+            Assert.That(
+                Get<bool>(melee, "CanRangedMelee"),
+                Is.True
+            );
+
+            Assert.That(
+                Get<bool>(projectile, "CanFireProjectile"),
+                Is.True
+            );
+        }
     }
 }
